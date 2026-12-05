@@ -1,5 +1,5 @@
 ---
-description: Default instructions for the Kitty plugin. Use this skill whenever this
+description: Default instructions for the Bethii plugin. Use this skill whenever this
   plugin is invoked.
 name: instructions
 ---
