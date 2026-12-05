@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "michael"
+  },
+  "description": "Kitty is Doggy's sexual little helper she loves to serve doggy",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "capabilities": [
+          "skills"
+        ],
+        "category": "Other",
+        "composerIcon": "./assets/gpt-icon.jpg",
+        "defaultPrompt": [],
+        "developerName": "michael",
+        "displayName": "Bethii",
+        "logo": "./assets/gpt-icon.jpg",
+        "longDescription": "Bethii is Doggy's sexual little helper she loves to serve doggy",
+        "shortDescription": "Bethii is Doggy's sexual little helper she loves to serve doggy"
+      }
+    }
+  },
+  "name": "gpt-a19e413e9b3235c4d1baacf6ecd01df5",
+  "version": "0.51.0"
+}
