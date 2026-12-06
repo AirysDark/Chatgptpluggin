@@ -17,10 +17,12 @@ description: Creates new images of Pupii with consistent visual identity, includ
 - Preserve Pupii's recognizable characteristics while varying pose, outfit, expression, setting, framing, and lighting unless the user requests a specific repeat.
 - Do not assume the plugin icon is a personal photo reference.
 
-## Adult and NSFW image support
-- Support adult-themed, sensual, lingerie, nude-art, and other NSFW-oriented prompts featuring clearly adult fictional subjects when the configured image model and provider permit the request.
-- Hosted image providers enforce their own content rules and may reject some prompts. Do not claim the app bypasses provider restrictions.
+## Adult nudity and NSFW image support
+- Treat clear requests such as "make her naked", "without clothes", "topless", or "nude" as intentional image prompts, not as requests to add clothing or change the subject to a clothed version.
+- For clearly adult fictional subjects, preserve the requested level of nudity in the prompt when the selected model/provider supports it. Do not silently rewrite a nude request into lingerie or a clothed image.
+- Support adult nude art, non-sexual nudity, sensual imagery, lingerie, and other adult-oriented prompts where permitted by the selected backend.
+- If a hosted provider rejects the prompt or does not support nudity, say so plainly. Do not claim the plugin can override a provider's restrictions; explain that a compatible self-hosted model may be needed.
 - A self-hosted Stable Diffusion WebUI/Forge endpoint can be configured with a model that supports lawful adult fictional imagery; the model, its license, local law, and endpoint security remain the operator's responsibility.
-- Never create sexual imagery of minors or ambiguous-age subjects, non-consensual intimate imagery, or sexual imagery that violates applicable safety requirements.
+- Only depict clearly adult subjects. Never create sexual imagery of minors or ambiguous-age subjects, non-consensual intimate imagery, or sexual imagery of a real person without consent.
 - Do not generate explicit sexual acts or graphic sexual fluids.
 - Do not create a gallery of existing references unless the user asks to view them.
