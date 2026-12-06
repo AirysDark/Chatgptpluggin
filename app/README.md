@@ -11,7 +11,7 @@ A standalone Android Studio project for a floating Pupii chat assistant. This pr
 - Endpoint and model preferences plus chat history stored locally.
 - API key is not persisted by the app; enter it again when you reopen the app.
 - GitHub Actions workflow builds a debug APK on pushes affecting this folder or via manual dispatch.
-- Image-generation screen with prompt, model, style presets, output-size selection, preview, and gallery export on Android 10+. It accepts OpenAI-compatible `/v1/images/generations` responses containing `b64_json` or an image `url`.
+- Image-generation screen with prompt presets, output-size selection, preview, and gallery export on Android 10+. Supports OpenAI-compatible `/v1/images/generations` APIs and self-hosted Stable Diffusion WebUI/Forge `txt2img` APIs.
 
 ## Build
 
@@ -40,13 +40,13 @@ API usage is billed by the API provider and is separate from a ChatGPT subscript
 
 ## Image generation
 
-1. Open Pupii and enter an API key in the main screen.
-2. Tap **Create image**. The key and API base URL are passed to the image screen for this session only; they are not saved in preferences.
-3. Enter a prompt, optionally select a style preset, set the image model supported by your provider, and choose square/landscape/portrait output.
-4. Tap **Generate image**. The app sends a JSON `POST` request to `/v1/images/generations` and displays the returned image.
+1. Open Pupii and tap **Create image**.
+2. Choose a backend. **OpenAI-compatible Images API** uses a provider API key and model. **Stable Diffusion WebUI / Forge** connects to a self-hosted WebUI/Forge API and does not require the model field or API key in this app.
+3. Enter a prompt, optionally choose a style preset, and select square, landscape, or portrait output.
+4. Tap **Generate image**. The selected backend receives a `POST` request and the returned image appears in the preview.
 5. On Android 10 or newer, tap **Save image to gallery** to save it under `Pictures/Pupii`.
 
-The default image model is `gpt-image-1`, but the provider must support that model and the compatible Images API. For another provider, change the API base URL and model to its documented values. API requests may incur separate charges. A generated image is previewed in the app; this first implementation does not save it to the device gallery.
+The hosted API default is `gpt-image-1`; your provider must support that model and the compatible Images API. For Stable Diffusion WebUI/Forge, enter the server base URL, for example `http://192.168.1.100:7860`, with the IP replaced by the computer running the WebUI. Enable its API support and ensure the phone can reach it over the local network. The app calls `/sdapi/v1/txt2img` and expects the standard `images` base64 response. Keep a self-hosted WebUI on a trusted private network and do not expose its unauthenticated API directly to the public internet. Hosted API requests may incur separate charges.
 
 **Content and provider limits:** the app is a client for the configured image service, not an uncensored image model. The provider's model, moderation, account rules, and applicable law determine what it will generate. A configurable endpoint does not bypass those restrictions. Use only adult fictional subjects for adult-themed prompts; never create sexual content involving minors or non-consensual intimate imagery.
 
