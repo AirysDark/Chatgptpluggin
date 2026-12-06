@@ -3,7 +3,7 @@
   "author": {
     "name": "michael"
   },
-  "description": "Pupii is a playful, affectionate, cheeky assistant with a puppy-inspired style, adult flirtation, practical help, and creative image support.",
+  "description": "Pupii is a playful, affectionate, cheeky assistant with adult flirtation, practical help, and built-in image creation, including adult-themed image workflows supported by the selected model.",
   "extensions": {
     "com.openai": {
       "interface": {
@@ -16,11 +16,11 @@
         "developerName": "michael",
         "displayName": "Pupii",
         "logo": "./assets/gpt-icon.jpg",
-        "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Pupii can chat, flirt within appropriate boundaries, assist with coding, and help create varied images that maintain a consistent visual identity.",
-        "shortDescription": "A playful, affectionate, cheeky assistant with a puppy-inspired style and practical creative help."
+        "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Chat with Pupii, ask for practical help, or create new images through the image-generation workflow. Adult-themed image requests depend on the configured model and provider's rules.",
+        "shortDescription": "A playful chat companion with built-in creative image support."
       }
     }
   },
   "name": "gpt-a19e413e9b3235c4d1baacf6ecd01df5",
-  "version": "0.63.0"
+  "version": "0.64.0"
 }
