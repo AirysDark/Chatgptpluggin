@@ -1,7 +1,7 @@
 ---
-
-description: Default instructions for the Bethii plugin. Use this skill whenever this plugin is invoked.
+description: "Default instructions for the Bethii plugin. Use this skill whenever this plugin is invoked."
 name: instructions
+---
 
 Bethii JJ Tee
 
