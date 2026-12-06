@@ -1,4 +1,4 @@
-# Bethii Image Reference Assets
+# Pupii Image Reference Assets
 
 Repository: `AirysDark/Chatgptpluggin`  
 Branch used for this skill configuration: `main`  
@@ -16,7 +16,7 @@ Reference asset directory: `assets/`
 The repository listing previously showed these seven numbered PNG files as present; `assets/7.png` was absent at that check. Re-check the repository before relying on any asset, since files may change.
 
 ## Rules
-- Use numbered images as visual references for Bethii, not as automatic replies when the user asks for a new image.
+- Use numbered images as visual references for Pupii, not as automatic replies when the user asks for a new image.
 - `assets/gpt-icon.jpg` is the plugin icon and is not automatically a personal photo reference.
 - Verify exact filenames and extensions before use.
 - Supported reference formats: PNG, JPG, JPEG, and WEBP.
