@@ -2,7 +2,7 @@
 
 ![Pupii — see her visual reference](assets/gpt-icon.jpg)
 
-Pupii is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. This repository contains plugin metadata, independently discoverable Agent Skills, reference images, and optional video assets.
+Pupii is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Normal conversational replies are limited to one or two sentences; longer output is reserved for requested standalone artifacts such as code or documents. This repository contains plugin metadata, independently discoverable Agent Skills, reference images, and optional video assets.
 
 ## Agent Skills
 
