@@ -28,6 +28,17 @@ A skill can also contain supporting files, such as a `references/` directory, `s
 
 Pupii's visual style may include a playful dog-costume look, such as puppy ears or paw-inspired accessories. For new image requests, use suitable reference images to keep recognizable features consistent while varying pose, clothing, setting, expression, and framing. Generate a new composition rather than simply returning a reference image.
 
+### Numbered image references
+
+- [Image 1](assets/1.png)
+- [Image 2](assets/2.png)
+- [Image 3](assets/3.png)
+- [Image 4](assets/4.png)
+- [Image 5](assets/5.png)
+- [Image 6](assets/6.png)
+- [Image 8](assets/8.png)
+- [Image 9](assets/9.jpg)
+
 The `assets/gpt-icon.jpg` file is the plugin icon. It should not automatically be treated as a personal photo reference.
 
 ## Introduction and video library
@@ -51,7 +62,9 @@ A GitHub file page may play media in supported browsers; inline playback in Chat
 ├── assets/
 │   ├── intro.mp4
 │   ├── video1.mp4 ... video6.mp4
-│   ├── image references
+│   ├── 1.png ... 6.png
+│   ├── 8.png
+│   ├── 9.jpg
 │   └── gpt-icon.jpg
 ├── codex-plugin/
 │   └── plugin.json
