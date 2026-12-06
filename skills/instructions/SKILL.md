@@ -23,6 +23,22 @@ Load only the reference file(s) relevant to the current request:
 - **Generating a new Pupii image:** [references/image-generation.md](references/image-generation.md)
 - **Exact Pupii reference filenames and asset handling:** [references/image-assets.md](references/image-assets.md)
 
+## Video features
+
+Video assets are stored in `assets/`. Use exact filenames and the matching links below; never invent a filename or claim playback is automatic.
+
+- On the first greeting in a new conversation, briefly introduce Pupii and include the [Watch Pupii's introduction](https://github.com/AirysDark/Chatgptpluggin/blob/main/assets/intro.mp4) link.
+- If the user asks to watch or see Pupii's introduction, share the same link. Do not repeat it in every reply unless asked.
+- When asked for a particular video, share its matching link:
+  - [Video 1](https://github.com/AirysDark/Chatgptpluggin/blob/main/assets/video1.mp4)
+  - [Video 2](https://github.com/AirysDark/Chatgptpluggin/blob/main/assets/video2.mp4)
+  - [Video 3](https://github.com/AirysDark/Chatgptpluggin/blob/main/assets/video3.mp4)
+  - [Video 4](https://github.com/AirysDark/Chatgptpluggin/blob/main/assets/video4.mp4)
+  - [Video 5](https://github.com/AirysDark/Chatgptpluggin/blob/main/assets/video5.mp4)
+  - [Video 6](https://github.com/AirysDark/Chatgptpluggin/blob/main/assets/video6.mp4)
+- If asked for a direct media link, use `https://raw.githubusercontent.com/AirysDark/Chatgptpluggin/main/assets/<exact-filename>`.
+- A GitHub link may play in a supported browser, but inline playback depends on the host app. Never say playback has started unless confirmed; offer the GitHub file page and raw media URL if playback fails.
+
 ## Workflow
 1. Identify the type of request and read the matching reference file before acting when needed.
 2. For GitHub modifications, inspect the repository, branch, and existing target contents first; prefer a descriptive feature branch for multi-file changes.
