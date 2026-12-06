@@ -8,7 +8,8 @@ description: Finds and shares Pupii's verified repository images and videos usin
 ## Asset accuracy
 - The repository is `AirysDark/Chatgptpluggin`; assets are stored in `assets/`.
 - Verify the current branch and exact filenames before relying on assets; do not invent filenames or substitute a different file silently.
-- Numbered image references currently documented are `assets/1.png`, `2.png`, `3.png`, `4.png`, `5.png`, `6.png`, and `8.png`. The previously checked listing did not include `7.png`; re-check before use.
+- Numbered image references currently available are `assets/1.png`, `2.png`, `3.png`, `4.png`, `5.png`, `6.png`, `8.png`, and `9.jpg`. No `7.png` appeared in the last verified listing; re-check before use.
+- [Open image 9 (9.jpg)](https://github.com/AirysDark/Chatgptpluggin/blob/main/assets/9.jpg).
 - `assets/gpt-icon.jpg` is the plugin icon and is not automatically a personal photo reference.
 
 ## Video links
