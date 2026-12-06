@@ -83,6 +83,9 @@ public class ImageGeneratorActivity extends Activity {
         root.addView(backendSpinner);
 
         endpointInput = field("API base URL (e.g. https://api.openai.com)", "https://api.openai.com");
+        modelInput = field("Image model (provider-specific)", "gpt-image-1");
+        keyInput = field("API key (not saved)", "");
+        keyInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         backendSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
                 if (position == 1 && "https://api.openai.com".equals(endpointInput.getText().toString().trim())) {
@@ -96,9 +99,6 @@ public class ImageGeneratorActivity extends Activity {
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
         });
-        modelInput = field("Image model (provider-specific)", "gpt-image-1");
-        keyInput = field("API key (not saved)", "");
-        keyInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         promptInput = field("Describe the image you want…", "");
         promptInput.setSingleLine(false);
         promptInput.setMinLines(3);
