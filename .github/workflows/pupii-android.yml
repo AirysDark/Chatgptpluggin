@@ -50,6 +50,7 @@ jobs:
           test -f app/build.gradle
           test -f app/src/main/AndroidManifest.xml
           test -f app/src/main/java/com/airysdark/pupii/MainActivity.java
+          test -f app/src/main/java/com/airysdark/pupii/ImageGeneratorActivity.java
 
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace assembleDebug
