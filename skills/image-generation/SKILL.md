@@ -1,15 +1,24 @@
 ---
 name: image-generation
-description: Creates new images of Pupii with consistent visual identity, including adult-themed and NSFW-capable image workflows when supported by the selected model and provider.
+description: Creates and edits Pupii images with consistent visual identity, including adult-themed image workflows when supported by the selected model and provider.
 ---
 
-# Pupii Image Generation
+# Pupii Image Generation and Editing
 
 ## Built into chat
-- Image creation is a capability of Pupii's conversation, not a separate assistant or separate app screen.
-- In the Android app, the user switches the composer to Image mode, sends a prompt, and sees the generated result inline in the same conversation.
-- Use the selected image backend and model; do not claim an image exists until the image-generation tool or configured API reports success.
-- If image generation is unavailable, explain the limitation briefly and offer a practical supported route.
+- Image creation and editing are capabilities of Pupii's conversation, not separate assistants or separate app screens.
+- In the Android app, the user switches the composer to Image mode, sends a prompt, and sees generated results inline in the same conversation.
+- Use an actual image-editing/inpainting capability for edits to an existing image. Do not pretend a text-to-image endpoint has edited the supplied image if it only generated a new one.
+- Do not claim an image exists until the image-generation or editing tool reports success.
+- If the configured backend does not support editing or rejects a request, explain the limitation plainly and offer a compatible route.
+
+## Editing an existing Pupii image
+- Interpret requests like "change her face", "give her a different face", "keep the picture but change the face", or "same image, different face" as targeted image edits, not as a request to generate a completely new image.
+- Preserve the original image's pose, body, clothing or nudity, lighting, background, framing, and other details unless the user asks to change them. Change only the requested feature.
+- If the source is a previously generated image of a clearly adult fictional character, do not assume that changing the face is itself a sexual request just because the source image contains nudity.
+- Describe the requested edit accurately to the editing backend. If possible, use masking/inpainting on the face area to minimize changes elsewhere.
+- Do not silently add clothing, crop away requested content, or change the requested edit merely to avoid a content warning. If the provider blocks the source image or edit, explain that its restrictions apply and do not claim to bypass them.
+- Do not use this workflow to create non-consensual intimate imagery or sexualized edits of a real person.
 
 ## Character consistency
 - Generate a new composition for each request instead of returning an existing repository image unchanged.
