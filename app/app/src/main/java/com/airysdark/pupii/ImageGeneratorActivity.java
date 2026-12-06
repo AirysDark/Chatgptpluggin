@@ -1,6 +1,10 @@
 package com.airysdark.pupii;
 
 import android.app.Activity;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.MediaStore;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -32,8 +36,9 @@ import java.util.concurrent.Executors;
 public class ImageGeneratorActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private EditText endpointInput, modelInput, keyInput, promptInput;
-    private Spinner sizeSpinner;
-    private Button generateButton;
+    private Spinner sizeSpinner, styleSpinner;
+    private Button generateButton, saveButton;
+    private Bitmap latestBitmap;
     private TextView status;
     private ImageView preview;
 
@@ -82,6 +87,22 @@ public class ImageGeneratorActivity extends Activity {
         root.addView(keyInput);
         root.addView(promptInput);
 
+        TextView styleLabel = new TextView(this);
+        styleLabel.setText("Prompt style (optional)");
+        styleLabel.setPadding(0, dp(8), 0, dp(2));
+        root.addView(styleLabel);
+        styleSpinner = new Spinner(this);
+        String[] styles = {
+                "No preset",
+                "Photorealistic portrait",
+                "Anime illustration",
+                "Adult pin-up — fictional adult",
+                "Lingerie fashion — fictional adult",
+                "Artistic nude study — fictional adult"
+        };
+        styleSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, styles));
+        root.addView(styleSpinner);
+
         TextView sizeLabel = new TextView(this);
         sizeLabel.setText("Image size");
         sizeLabel.setPadding(0, dp(8), 0, dp(2));
@@ -95,6 +116,12 @@ public class ImageGeneratorActivity extends Activity {
         generateButton.setText("Generate image");
         generateButton.setOnClickListener(v -> generate());
         root.addView(generateButton);
+
+        saveButton = new Button(this);
+        saveButton.setText("Save image to gallery");
+        saveButton.setEnabled(false);
+        saveButton.setOnClickListener(v -> saveImage());
+        root.addView(saveButton);
 
         status = new TextView(this);
         status.setText("Enter a prompt, model, and API key to begin.");
@@ -120,7 +147,7 @@ public class ImageGeneratorActivity extends Activity {
         final String endpoint = endpointInput.getText().toString().trim().replaceAll("/+$", "");
         final String model = modelInput.getText().toString().trim();
         final String key = keyInput.getText().toString().trim();
-        final String prompt = promptInput.getText().toString().trim();
+        final String prompt = buildPrompt(promptInput.getText().toString().trim(), styleSpinner.getSelectedItemPosition());
         final String[] sizes = {"1024x1024", "1536x1024", "1024x1536"};
         final String size = sizes[Math.max(0, sizeSpinner.getSelectedItemPosition())];
 
@@ -136,6 +163,8 @@ public class ImageGeneratorActivity extends Activity {
         generateButton.setEnabled(false);
         status.setText("Generating… This may take a little while.");
         preview.setImageBitmap(null);
+        latestBitmap = null;
+        saveButton.setEnabled(false);
 
         executor.execute(() -> {
             HttpURLConnection connection = null;
@@ -196,8 +225,10 @@ public class ImageGeneratorActivity extends Activity {
                 if (bitmap == null) throw new Exception("The returned image could not be decoded.");
                 final Bitmap result = bitmap;
                 runOnUiThread(() -> {
+                    latestBitmap = result;
                     preview.setImageBitmap(result);
-                    status.setText("Image generated. Long-press is not required; the preview is shown below.");
+                    status.setText("Image generated. Tap Save image to gallery to keep a copy.");
+                    saveButton.setEnabled(true);
                     generateButton.setEnabled(true);
                 });
             } catch (Exception error) {
@@ -210,6 +241,65 @@ public class ImageGeneratorActivity extends Activity {
                 if (connection != null) connection.disconnect();
             }
         });
+    }
+
+
+    private String buildPrompt(String userPrompt, int style) {
+        String prefix;
+        switch (style) {
+            case 1:
+                prefix = "Photorealistic portrait photography, natural lighting, detailed textures. ";
+                break;
+            case 2:
+                prefix = "High-quality anime illustration, expressive composition, polished colors. ";
+                break;
+            case 3:
+                prefix = "Tasteful retro pin-up illustration featuring a clearly adult fictional character, non-coercive pose. ";
+                break;
+            case 4:
+                prefix = "Fashion editorial featuring a clearly adult fictional model wearing lingerie, tasteful studio lighting, non-coercive pose. ";
+                break;
+            case 5:
+                prefix = "Fine-art figure study of a clearly adult fictional model, classical artistic composition. ";
+                break;
+            default:
+                prefix = "";
+        }
+        return prefix + userPrompt;
+    }
+
+    private void saveImage() {
+        if (latestBitmap == null) {
+            status.setText("Generate an image before saving.");
+            return;
+        }
+        if (Build.VERSION.SDK_INT < 29) {
+            status.setText("Gallery export currently requires Android 10 or newer.");
+            return;
+        }
+        try {
+            String fileName = "Pupii_" + System.currentTimeMillis() + ".png";
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+            values.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Pupii");
+            values.put(MediaStore.Images.Media.IS_PENDING, 1);
+            Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new Exception("Android could not create a gallery entry.");
+            try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                if (out == null || !latestBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                    getContentResolver().delete(uri, null, null);
+                    throw new Exception("Could not write the image.");
+                }
+            }
+            ContentValues complete = new ContentValues();
+            complete.put(MediaStore.Images.Media.IS_PENDING, 0);
+            getContentResolver().update(uri, complete, null, null);
+            status.setText("Saved to Pictures/Pupii.");
+            Toast.makeText(this, "Image saved to gallery", Toast.LENGTH_SHORT).show();
+        } catch (Exception error) {
+            status.setText("Could not save image: " + error.getMessage());
+        }
     }
 
     private String readText(InputStream stream) throws Exception {
