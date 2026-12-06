@@ -145,7 +145,7 @@ public class ImageGeneratorActivity extends Activity {
         root.addView(saveButton);
 
         status = new TextView(this);
-        status.setText("Enter a prompt, model, and API key to begin.");
+        status.setText("Choose a backend and enter a prompt. Hosted APIs also need a model and API key.");
         status.setPadding(0, dp(8), 0, dp(8));
         root.addView(status);
 
