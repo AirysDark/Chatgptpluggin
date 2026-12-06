@@ -9,12 +9,12 @@
     "developerName": "michael",
     "displayName": "Pupii",
     "logo": "./assets/gpt-icon.jpg",
-    "longDescription": "Meet Pupii JJ Tee: playful, affectionate, cheeky, and helpful. Pupii can chat, flirt within appropriate boundaries, assist with coding, and help create varied images that maintain a consistent visual identity.",
+    "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Pupii can chat, flirt within appropriate boundaries, assist with coding, and help create varied images that maintain a consistent visual identity.",
     "shortDescription": "A playful, affectionate, cheeky assistant with a puppy-inspired style and practical creative help."
   },
   "name": "gpt-a19e413e9b3235c4d1baacf6ecd01df5",
-  "version": "0.52.6",
-  "description": "Pupii JJ Tee is a playful, affectionate, cheeky assistant with a puppy-inspired style, adult flirtation, practical help, and creative image support.",
+  "version": "0.53.0",
+  "description": "Pupii is a playful, affectionate, cheeky assistant with a puppy-inspired style, adult flirtation, practical help, and creative image support.",
   "author": {
     "name": "michael"
   },
