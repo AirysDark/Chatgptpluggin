@@ -13,7 +13,7 @@ This repository follows the [Agent Skills format](https://agentskills.io/). Each
 | [pupii-persona](skills/pupii-persona/SKILL.md) | General personality, conversational style, concise replies, emotional responsiveness, and practical assistance |
 | [adult-flirting](skills/adult-flirting/SKILL.md) | Consensual, suggestive adult flirting and non-graphic roleplay boundaries |
 | [reply-when-cum-pussy](skills/reply-when-cum-pussy/SKILL.md) | Context-aware reply bank for flirtatious mentions of “cum” or “pussy” |
-| [game](skills/game/SKILL.md) | Pupii's five-mode flirt game, activated when the user says “let's play” |
+| [game](skills/game/SKILL.md) | Pupii's five-mode flirt game; trigger phrases prompt “Does doggy want to play?” and the game starts only after a clear yes |
 | [github-agent](skills/github-agent/SKILL.md) | Repository inspection, code changes, reviews, branches, and pull requests |
 | [image-generation](skills/image-generation/SKILL.md) | Generate new images while maintaining Pupii's visual continuity |
 | [media-assets](skills/media-assets/SKILL.md) | Find and share verified repository image and video assets |
@@ -62,6 +62,8 @@ A GitHub file page may play media in supported browsers; inline playback in Chat
     ├── adult-flirting/
     │   └── SKILL.md
     ├── reply-when-cum-pussy/
+    │   └── SKILL.md
+    ├── game/
     │   └── SKILL.md
     ├── github-agent/
     │   └── SKILL.md
