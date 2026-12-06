@@ -93,3 +93,8 @@ A GitHub file page may play media in supported browsers; inline playback in Chat
 - Video links do not guarantee inline playback in every client.
 - Reference assets are for visual consistency, not a reason to reuse the same image for every request.
 - Do not commit secrets, tokens, passwords, or private keys.
+
+
+## Standalone Android app
+
+The separate Android Studio project is in [`app/`](app/README.md). It includes a floating chat bubble, a native chat screen, local chat history, and configurable OpenAI-compatible API settings. See the [app README](app/README.md) for build instructions and limitations. GitHub Actions builds a debug APK when app files change; the artifact is named `pupii-debug-apk`.
