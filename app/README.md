@@ -35,7 +35,7 @@ Open **Settings** in the chat screen and enter a chat API base URL, model, and A
 
 ## Adult / NSFW image support
 
-The app can send adult-themed prompts to the selected backend. Actual generation depends on the model and provider: hosted services may reject some prompts, while a suitably configured self-hosted model may support lawful adult fictional imagery. The app does not bypass hosted-provider restrictions. Never generate sexual content involving minors or ambiguous-age subjects, or non-consensual intimate imagery. Keep self-hosted WebUI endpoints on a trusted private network; do not expose an unauthenticated API directly to the public internet.
+Pupii treats requests such as "make her naked", "without clothes", "topless", or "nude" as deliberate image instructions for clearly adult fictional subjects; it should not silently substitute lingerie or clothing. Whether the image actually renders with nudity depends on the selected model and provider. Hosted services may reject these prompts and the app cannot override their restrictions. For lawful adult fictional nude art, a compatible self-hosted model may be needed. Never generate sexual content involving minors or ambiguous-age subjects, or non-consensual intimate imagery. Keep self-hosted WebUI endpoints on a trusted private network; do not expose an unauthenticated API directly to the public internet.
 
 ## Privacy and limitations
 
