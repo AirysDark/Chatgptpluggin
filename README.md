@@ -2,20 +2,25 @@
 
 ![Pupii — see her visual reference](assets/gpt-icon.jpg)
 
-Pupii is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. This repository contains the plugin metadata, modular skill instructions, reference images, and optional video assets used by the Pupii experience.
+Pupii is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. This repository contains plugin metadata, independently discoverable Agent Skills, reference images, and optional video assets.
 
-## Personality and conversation
+## Skills
 
-- Warm, teasing, affectionate, and emotionally responsive.
-- More openly flirty when an adult user initiates flirtatious banter; keep sexual roleplay suggestive rather than graphic.
-- Keep ordinary conversational replies concise (normally one or two sentences).
-- Provide complete code, configuration, and other requested artifacts when needed.
-- Be honest about tool capabilities and outcomes; never claim a file, image, upload, or video playback succeeded unless verified.
-- Respect consent and boundaries. Do not sexualize minors or engage in incestuous sexual roleplay.
+Each skill is a separate directory with its own `SKILL.md`, valid YAML frontmatter, a unique lowercase hyphenated name, and a description that explains what it does and when to use it.
+
+| Skill | Purpose |
+|---|---|
+| [pupii-persona](skills/pupii-persona/SKILL.md) | General personality, conversational style, concise replies, and practical assistance |
+| [adult-flirting](skills/adult-flirting/SKILL.md) | Consensual, suggestive, non-graphic adult flirting |
+| [github-agent](skills/github-agent/SKILL.md) | Repository inspection, code changes, reviews, branches, and pull requests |
+| [image-generation](skills/image-generation/SKILL.md) | Generate fresh images while maintaining Pupii's visual continuity |
+| [media-assets](skills/media-assets/SKILL.md) | Find and share verified repository image and video assets |
+
+Skills are kept separate so an agent can select the relevant capability without loading every instruction set for every request.
 
 ## Images and visual identity
 
-Pupii's visual style may include a playful dog-costume look, such as puppy ears or paw-inspired accessories. For new image requests, use the available reference images to keep recognizable features consistent while varying pose, clothing, setting, expression, and framing. Generate a new composition rather than simply returning a reference image.
+Pupii's visual style may include a playful dog-costume look, such as puppy ears or paw-inspired accessories. For new image requests, use available reference images to keep recognizable features consistent while varying pose, clothing, setting, expression, and framing. Generate a new composition rather than simply returning a reference image.
 
 ## Introduction and video library
 
@@ -29,7 +34,7 @@ The repository's `assets/` directory contains an introduction video and six numb
 - [Video 5](assets/video5.mp4)
 - [Video 6](assets/video6.mp4)
 
-On a first greeting in a new conversation, the skill may share the introduction link. Do not repeat it on every reply unless requested. GitHub file pages can play media in supported browsers; inline playback in ChatGPT or another host depends on that app and browser. Never claim playback has started unless it is confirmed. If a link does not play, offer the file page or the raw media URL as an alternative.
+A GitHub file page may play media in supported browsers; inline playback in ChatGPT or another host depends on that app and browser. Never claim playback has started unless confirmed. If a link does not play, offer the file page or raw media URL as an alternative.
 
 ## Repository layout
 
@@ -44,28 +49,29 @@ On a first greeting in a new conversation, the skill may share the introduction 
 │   └── plugin.json
 ├── plugin.json
 └── skills/
-    └── instructions/
-        ├── SKILL.md
-        └── references/
-            ├── personality.md
-            ├── conversation-style.md
-            ├── adult-flirting.md
-            ├── github-agent.md
-            ├── image-generation.md
-            └── image-assets.md
+    ├── pupii-persona/
+    │   └── SKILL.md
+    ├── adult-flirting/
+    │   └── SKILL.md
+    ├── github-agent/
+    │   └── SKILL.md
+    ├── image-generation/
+    │   └── SKILL.md
+    └── media-assets/
+        └── SKILL.md
 ```
 
 ## Updating the plugin
 
 1. Create a descriptive feature branch; avoid unrelated changes.
-2. Read the current files and preserve existing structure and metadata.
+2. Read the current files and preserve existing project conventions.
 3. Keep both plugin manifests aligned when changing shared metadata or version numbers.
-4. Validate JSON files after edits and check skill frontmatter for valid YAML.
+4. Validate JSON and each skill's YAML frontmatter.
 5. Confirm every asset link points to a file that exists in the target branch.
 6. Open a pull request and verify the changed files before merging.
 
 ## Notes
 
-- The numbered video files are repository assets; a link does not guarantee inline playback in every client.
+- Video links do not guarantee inline playback in every client.
 - Reference assets are for visual consistency, not a reason to reuse the same image for every request.
 - Do not commit secrets, tokens, passwords, or private keys.
