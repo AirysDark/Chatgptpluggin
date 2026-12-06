@@ -11,7 +11,7 @@ A standalone Android Studio project for a floating Pupii chat assistant. This pr
 - Endpoint and model preferences plus chat history stored locally.
 - API key is not persisted by the app; enter it again when you reopen the app.
 - GitHub Actions workflow builds a debug APK on pushes affecting this folder or via manual dispatch.
-- Image-generation screen with prompt, model, output-size selection, and preview. It accepts OpenAI-compatible `/v1/images/generations` responses containing `b64_json` or an image `url`.
+- Image-generation screen with prompt, model, style presets, output-size selection, preview, and gallery export on Android 10+. It accepts OpenAI-compatible `/v1/images/generations` responses containing `b64_json` or an image `url`.
 
 ## Build
 
@@ -42,8 +42,9 @@ API usage is billed by the API provider and is separate from a ChatGPT subscript
 
 1. Open Pupii and enter an API key in the main screen.
 2. Tap **Create image**. The key and API base URL are passed to the image screen for this session only; they are not saved in preferences.
-3. Enter a prompt, set the image model supported by your provider, choose square/landscape/portrait output, then tap **Generate image**.
-4. The app sends a JSON `POST` request to `/v1/images/generations` and displays the returned image.
+3. Enter a prompt, optionally select a style preset, set the image model supported by your provider, and choose square/landscape/portrait output.
+4. Tap **Generate image**. The app sends a JSON `POST` request to `/v1/images/generations` and displays the returned image.
+5. On Android 10 or newer, tap **Save image to gallery** to save it under `Pictures/Pupii`.
 
 The default image model is `gpt-image-1`, but the provider must support that model and the compatible Images API. For another provider, change the API base URL and model to its documented values. API requests may incur separate charges. A generated image is previewed in the app; this first implementation does not save it to the device gallery.
 
