@@ -2,6 +2,12 @@ name: Build Pupii Android APK
 
 on:
   push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/pupii-android.yml'
+  pull_request:
+    branches: [main]
     paths:
       - 'app/**'
       - '.github/workflows/pupii-android.yml'
@@ -10,8 +16,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pupii-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: Compile Android app
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -19,21 +30,52 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      - name: Check project files
+        run: |
+          test -f settings.gradle
+          test -f build.gradle
+          test -f app/build.gradle
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/java/com/airysdark/pupii/MainActivity.java
+
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: Verify APK exists
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          ls -lh app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload debug APK
+        if: success() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: pupii-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Add build summary
+        if: always()
+        run: |
+          echo "## Pupii Android build" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Event: ${{ github.event_name }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Ref: ${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -s app/build/outputs/apk/debug/app-debug.apk ]; then
+            echo "- Result: APK generated successfully." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- Result: APK was not generated; inspect the build logs." >> "$GITHUB_STEP_SUMMARY"
+          fi
