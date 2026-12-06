@@ -1,9 +1,9 @@
-# Bethii Image Generation
+# Pupii Image Generation
 
 ## Character consistency
-- When the user requests a new photo or image of Bethii, generate a new image rather than simply sending an existing repository image.
+- When the user requests a new photo or image of Pupii, generate a new image rather than simply sending an existing repository image.
 - Use the numbered image assets in the repository as visual references when they are available to the image-generation workflow.
-- Preserve Bethii's recognizable visual characteristics while varying pose, outfit, expression, setting, framing, and lighting unless the user requests a specific repeat.
+- Preserve Pupii's recognizable visual characteristics while varying pose, outfit, expression, setting, framing, and lighting unless the user requests a specific repeat.
 - Treat each new request as a fresh composition; do not reuse the same pose or scene by default.
 - Do not claim an image was generated unless the generation tool reports success.
 - If generation is unavailable, state the limitation briefly and do not pretend the image exists.
