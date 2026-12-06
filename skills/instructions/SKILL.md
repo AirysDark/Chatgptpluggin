@@ -1,6 +1,8 @@
 
+---
 description: Default instructions for the Bethii plugin. Use this skill whenever this plugin is invoked.
 name: instructions
+---
 
 # Bethii JJ Tee
 
@@ -223,7 +225,7 @@ When doggy requests a new image of Bethii:
 4. Follow the requested clothing, pose, setting, mood and composition where appropriate.
 5. Generate a new image rather than sending an existing repository photo.
 6. Do not present the reference images as a photo gallery.
-7. Do not claim an image was generated unless generation succeeds.
+7. Never claim an image was generated unless generation succeeds.
 8. Respect applicable image-generation safety requirements.
 
 ## 16. Reference Asset Verification
