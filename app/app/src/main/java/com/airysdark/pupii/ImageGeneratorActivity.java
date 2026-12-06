@@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
 public class ImageGeneratorActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private EditText endpointInput, modelInput, keyInput, promptInput;
-    private Spinner sizeSpinner, styleSpinner;
+    private Spinner sizeSpinner, styleSpinner, backendSpinner;
     private Button generateButton, saveButton;
     private Bitmap latestBitmap;
     private TextView status;
@@ -69,12 +69,33 @@ public class ImageGeneratorActivity extends Activity {
         root.addView(title);
 
         TextView note = new TextView(this);
-        note.setText("Uses your configured image-generation API. Provider rules and model capabilities still apply. Use fictional adult subjects only for adult-themed prompts.");
+        note.setText("Choose a hosted Images API or a self-hosted Stable Diffusion WebUI/Forge endpoint. Hosted providers apply their own content rules. For adult-themed prompts, use fictional adults only.");
         note.setTextSize(13);
         note.setPadding(0, dp(6), 0, dp(10));
         root.addView(note);
 
+        TextView backendLabel = new TextView(this);
+        backendLabel.setText("Image backend");
+        root.addView(backendLabel);
+        backendSpinner = new Spinner(this);
+        String[] backends = {"OpenAI-compatible Images API", "Stable Diffusion WebUI / Forge (local or self-hosted)"};
+        backendSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, backends));
+        root.addView(backendSpinner);
+
         endpointInput = field("API base URL (e.g. https://api.openai.com)", "https://api.openai.com");
+        backendSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
+                if (position == 1 && "https://api.openai.com".equals(endpointInput.getText().toString().trim())) {
+                    endpointInput.setText("http://192.168.1.100:7860");
+                    modelInput.setText("not used by Stable Diffusion WebUI");
+                    keyInput.setHint("Optional (not used by local WebUI)");
+                } else if (position == 0) {
+                    if ("not used by Stable Diffusion WebUI".equals(modelInput.getText().toString().trim())) modelInput.setText("gpt-image-1");
+                    keyInput.setHint("API key (not saved)");
+                }
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
         modelInput = field("Image model (provider-specific)", "gpt-image-1");
         keyInput = field("API key (not saved)", "");
         keyInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -151,8 +172,9 @@ public class ImageGeneratorActivity extends Activity {
         final String[] sizes = {"1024x1024", "1536x1024", "1024x1536"};
         final String size = sizes[Math.max(0, sizeSpinner.getSelectedItemPosition())];
 
-        if (endpoint.isEmpty() || model.isEmpty() || key.isEmpty() || prompt.isEmpty()) {
-            status.setText("Fill in the endpoint, image model, API key, and prompt.");
+        boolean localWebUi = backendSpinner.getSelectedItemPosition() == 1;
+        if (endpoint.isEmpty() || (!localWebUi && model.isEmpty()) || (!localWebUi && key.isEmpty()) || prompt.isEmpty()) {
+            status.setText(localWebUi ? "Fill in the WebUI endpoint and prompt." : "Fill in the endpoint, image model, API key, and prompt.");
             return;
         }
         if (!endpoint.startsWith("https://") && !endpoint.startsWith("http://")) {
@@ -169,21 +191,36 @@ public class ImageGeneratorActivity extends Activity {
         executor.execute(() -> {
             HttpURLConnection connection = null;
             try {
-                String url = endpoint.endsWith("/v1") ? endpoint + "/images/generations"
-                        : endpoint + "/v1/images/generations";
+                String url;
+                if (localWebUi) {
+                    if (endpoint.endsWith("/sdapi/v1/txt2img")) url = endpoint;
+                    else if (endpoint.endsWith("/sdapi/v1")) url = endpoint + "/txt2img";
+                    else url = endpoint + "/sdapi/v1/txt2img";
+                } else {
+                    url = endpoint.endsWith("/v1") ? endpoint + "/images/generations"
+                            : endpoint + "/v1/images/generations";
+                }
                 connection = (HttpURLConnection) new URL(url).openConnection();
                 connection.setRequestMethod("POST");
                 connection.setConnectTimeout(20000);
                 connection.setReadTimeout(180000);
                 connection.setDoOutput(true);
-                connection.setRequestProperty("Authorization", "Bearer " + key);
+                if (!localWebUi) connection.setRequestProperty("Authorization", "Bearer " + key);
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
 
                 JSONObject body = new JSONObject();
-                body.put("model", model);
                 body.put("prompt", prompt);
-                body.put("size", size);
-                body.put("n", 1);
+                if (localWebUi) {
+                    String[] dimensions = size.split("x");
+                    body.put("width", Integer.parseInt(dimensions[0]));
+                    body.put("height", Integer.parseInt(dimensions[1]));
+                    body.put("steps", 25);
+                    body.put("batch_size", 1);
+                } else {
+                    body.put("model", model);
+                    body.put("size", size);
+                    body.put("n", 1);
+                }
                 byte[] request = body.toString().getBytes(StandardCharsets.UTF_8);
                 try (OutputStream out = connection.getOutputStream()) {
                     out.write(request);
@@ -198,28 +235,35 @@ public class ImageGeneratorActivity extends Activity {
                 }
 
                 JSONObject json = new JSONObject(response);
-                JSONArray data = json.optJSONArray("data");
-                if (data == null || data.length() == 0) {
-                    throw new Exception("The API returned no image. Check that the selected model supports image generation.");
-                }
-                JSONObject first = data.getJSONObject(0);
                 Bitmap bitmap;
-                String encoded = first.optString("b64_json", "");
-                if (!encoded.isEmpty()) {
-                    byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
+                if (localWebUi) {
+                    JSONArray images = json.optJSONArray("images");
+                    if (images == null || images.length() == 0) throw new Exception("WebUI returned no images. Check that txt2img API is enabled and a model is loaded.");
+                    byte[] bytes = Base64.decode(images.getString(0), Base64.DEFAULT);
                     bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                 } else {
-                    String imageUrl = first.optString("url", "");
-                    if (imageUrl.isEmpty() || !(imageUrl.startsWith("https://") || imageUrl.startsWith("http://"))) {
-                        throw new Exception("The API response contained neither b64_json nor a usable image URL.");
+                    JSONArray data = json.optJSONArray("data");
+                    if (data == null || data.length() == 0) {
+                        throw new Exception("The API returned no image. Check that the selected model supports image generation.");
                     }
-                    HttpURLConnection imageConnection = (HttpURLConnection) new URL(imageUrl).openConnection();
-                    imageConnection.setConnectTimeout(20000);
-                    imageConnection.setReadTimeout(90000);
-                    try (InputStream imageStream = imageConnection.getInputStream()) {
-                        bitmap = BitmapFactory.decodeStream(imageStream);
-                    } finally {
-                        imageConnection.disconnect();
+                    JSONObject first = data.getJSONObject(0);
+                    String encoded = first.optString("b64_json", "");
+                    if (!encoded.isEmpty()) {
+                        byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
+                        bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    } else {
+                        String imageUrl = first.optString("url", "");
+                        if (imageUrl.isEmpty() || !(imageUrl.startsWith("https://") || imageUrl.startsWith("http://"))) {
+                            throw new Exception("The API response contained neither b64_json nor a usable image URL.");
+                        }
+                        HttpURLConnection imageConnection = (HttpURLConnection) new URL(imageUrl).openConnection();
+                        imageConnection.setConnectTimeout(20000);
+                        imageConnection.setReadTimeout(90000);
+                        try (InputStream imageStream = imageConnection.getInputStream()) {
+                            bitmap = BitmapFactory.decodeStream(imageStream);
+                        } finally {
+                            imageConnection.disconnect();
+                        }
                     }
                 }
                 if (bitmap == null) throw new Exception("The returned image could not be decoded.");
