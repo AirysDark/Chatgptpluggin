@@ -1,22 +1,28 @@
 package com.airysdark.pupii;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.provider.Settings;
-import android.text.InputType;
+import android.content.ContentValues;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
-import android.content.Context;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -24,6 +30,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,10 +49,13 @@ public class MainActivity extends Activity {
     private android.content.SharedPreferences prefs;
     private LinearLayout root, transcript;
     private ScrollView scroll;
-    private EditText endpointInput, modelInput, keyInput, messageInput;
+    private EditText messageInput;
     private TextView status;
-    private Button sendButton;
+    private Button sendButton, imageModeButton;
     private String systemPrompt = "You are Pupii, a helpful and playful assistant. Be concise and honest.";
+    private String apiKeyInMemory = "";
+    private boolean imageMode = false;
+    private Bitmap latestBitmap;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -67,38 +77,34 @@ public class MainActivity extends Activity {
     private void buildUi() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(12), dp(16), dp(12));
+        root.setPadding(dp(12), dp(10), dp(12), dp(10));
         root.setBackgroundColor(Color.rgb(250, 247, 255));
         setContentView(root);
 
         TextView title = new TextView(this);
         title.setText("🐾 Pupii");
-        title.setTextSize(26);
+        title.setTextSize(25);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(Color.rgb(72, 40, 120));
         root.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView hint = new TextView(this);
-        hint.setText("Standalone chat • settings and history stay on this device");
-        hint.setTextSize(12);
-        root.addView(hint);
-
-        endpointInput = field("API base URL (e.g. https://api.openai.com)", prefs.getString("endpoint", "https://api.openai.com"));
-        modelInput = field("Model (e.g. gpt-4o-mini)", prefs.getString("model", "gpt-4o-mini"));
-        keyInput = field("API key (not saved)", "");
-        keyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        root.addView(endpointInput);
-        root.addView(modelInput);
-        root.addView(keyInput);
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Your chat companion — images are created right here.");
+        subtitle.setTextSize(12);
+        root.addView(subtitle);
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
+        Button settingsButton = new Button(this);
+        settingsButton.setText("⚙ Settings");
+        settingsButton.setOnClickListener(v -> showSettings());
+        actions.addView(settingsButton, new LinearLayout.LayoutParams(0, -2, 1));
         Button bubbleButton = new Button(this);
-        bubbleButton.setText("Enable chat bubble");
+        bubbleButton.setText("🐾 Bubble");
         bubbleButton.setOnClickListener(v -> enableBubble());
         actions.addView(bubbleButton, new LinearLayout.LayoutParams(0, -2, 1));
         Button clearButton = new Button(this);
-        clearButton.setText("Clear history");
+        clearButton.setText("Clear");
         clearButton.setOnClickListener(v -> {
             history.clear();
             prefs.edit().remove("history").apply();
@@ -107,17 +113,6 @@ public class MainActivity extends Activity {
         });
         actions.addView(clearButton, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(actions);
-
-        Button imageButton = new Button(this);
-        imageButton.setText("🎨 Create image");
-        imageButton.setOnClickListener(v -> {
-            Intent intent = new Intent(this, ImageGeneratorActivity.class);
-            intent.putExtra("endpoint", endpointInput.getText().toString().trim());
-            intent.putExtra("model", "gpt-image-1");
-            intent.putExtra("api_key", keyInput.getText().toString());
-            startActivity(intent);
-        });
-        root.addView(imageButton, new LinearLayout.LayoutParams(-1, -2));
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(false);
@@ -128,13 +123,23 @@ public class MainActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         status = new TextView(this);
-        status.setText("Enter your API key to send a message. The key is not saved.");
+        status.setText("Open Settings to configure your chat and image provider.");
         status.setTextSize(12);
         root.addView(status);
 
         LinearLayout composer = new LinearLayout(this);
         composer.setGravity(Gravity.CENTER_VERTICAL);
-        messageInput = field("Message Pupii…", "");
+        composer.setOrientation(LinearLayout.HORIZONTAL);
+        imageModeButton = new Button(this);
+        imageModeButton.setText("🎨 Image");
+        imageModeButton.setOnClickListener(v -> toggleImageMode());
+        composer.addView(imageModeButton);
+        messageInput = new EditText(this);
+        messageInput.setSingleLine(false);
+        messageInput.setMaxLines(4);
+        messageInput.setTextSize(15);
+        messageInput.setHint("Message Pupii…");
+        messageInput.setPadding(dp(8), dp(4), dp(8), dp(4));
         composer.addView(messageInput, new LinearLayout.LayoutParams(0, -2, 1));
         sendButton = new Button(this);
         sendButton.setText("Send");
@@ -143,14 +148,91 @@ public class MainActivity extends Activity {
         root.addView(composer);
     }
 
+    private void showSettings() {
+        LinearLayout form = new LinearLayout(this);
+        form.setPadding(dp(16), dp(8), dp(16), dp(8));
+        form.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroller = new ScrollView(this);
+        scroller.addView(form);
+
+        EditText endpoint = field("Chat API base URL", prefs.getString("endpoint", "https://api.openai.com"));
+        EditText model = field("Chat model", prefs.getString("model", "gpt-4o-mini"));
+        EditText key = field("API key (session only)", apiKeyInMemory);
+        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText imageEndpoint = field("Image API base URL or local WebUI URL",
+                prefs.getString("image_endpoint", "https://api.openai.com"));
+        EditText imageModel = field("Hosted image model", prefs.getString("image_model", "gpt-image-1"));
+        Spinner backend = new Spinner(this);
+        String[] backends = {"Hosted OpenAI-compatible Images API", "Self-hosted Stable Diffusion WebUI / Forge"};
+        backend.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, backends));
+        backend.setSelection(prefs.getInt("image_backend", 0));
+        Spinner size = new Spinner(this);
+        String[] sizes = {"1024 × 1024 square", "1536 × 1024 landscape", "1024 × 1536 portrait"};
+        size.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, sizes));
+        size.setSelection(prefs.getInt("image_size", 0));
+
+        form.addView(label("CHAT"));
+        form.addView(endpoint);
+        form.addView(model);
+        form.addView(key);
+        form.addView(label("IMAGE GENERATION"));
+        form.addView(backend);
+        form.addView(imageEndpoint);
+        form.addView(imageModel);
+        form.addView(size);
+        TextView note = label("Image prompts are sent to the selected provider. Adult/NSFW capability depends on the chosen model and provider; self-hosted models may support lawful adult fictional imagery. Never use minors or non-consensual intimate imagery.");
+        note.setTextSize(12);
+        form.addView(note);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Pupii settings")
+                .setView(scroller)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    String chatUrl = endpoint.getText().toString().trim();
+                    String chatModel = model.getText().toString().trim();
+                    String imageUrl = imageEndpoint.getText().toString().trim();
+                    String imageModelName = imageModel.getText().toString().trim();
+                    apiKeyInMemory = key.getText().toString().trim();
+                    prefs.edit()
+                            .putString("endpoint", chatUrl)
+                            .putString("model", chatModel)
+                            .putString("image_endpoint", imageUrl)
+                            .putString("image_model", imageModelName)
+                            .putInt("image_backend", backend.getSelectedItemPosition())
+                            .putInt("image_size", size.getSelectedItemPosition())
+                            .apply();
+                    status.setText("Settings saved. API key stays in memory only.");
+                })
+                .show();
+    }
+
     private EditText field(String hint, String value) {
         EditText edit = new EditText(this);
         edit.setSingleLine(true);
         edit.setText(value);
         edit.setHint(hint);
         edit.setTextSize(14);
-        edit.setPadding(dp(10), dp(4), dp(10), dp(4));
+        edit.setPadding(dp(8), dp(2), dp(8), dp(2));
         return edit;
+    }
+
+    private TextView label(String value) {
+        TextView text = new TextView(this);
+        text.setText(value);
+        text.setTextColor(Color.rgb(72, 40, 120));
+        text.setTypeface(Typeface.DEFAULT_BOLD);
+        text.setPadding(0, dp(8), 0, dp(2));
+        return text;
+    }
+
+    private void toggleImageMode() {
+        imageMode = !imageMode;
+        imageModeButton.setText(imageMode ? "💬 Chat" : "🎨 Image");
+        messageInput.setHint(imageMode ? "Describe the image Pupii should create…" : "Message Pupii…");
+        status.setText(imageMode
+                ? "Image mode on. Send a prompt to create an image in this chat."
+                : "Chat mode on. Send a message to Pupii.");
     }
 
     private void enableBubble() {
@@ -158,25 +240,32 @@ public class MainActivity extends Activity {
             Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:" + getPackageName()));
             startActivity(intent);
-            Toast.makeText(this, "Allow Pupii to display over other apps, then tap Enable chat bubble again.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Allow Pupii to display over other apps, then tap Bubble again.", Toast.LENGTH_LONG).show();
             return;
         }
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(new Intent(this, FloatingBubbleService.class));
         else startService(new Intent(this, FloatingBubbleService.class));
-        status.setText("Floating bubble enabled. Drag it to move; tap to open Pupii.");
+        status.setText("Floating bubble enabled. Tap it to return to Pupii.");
     }
 
     private void sendMessage() {
         String text = messageInput.getText().toString().trim();
-        String key = keyInput.getText().toString().trim();
         if (text.isEmpty()) return;
-        if (key.isEmpty()) {
-            status.setText("Enter an API key first. It is used for this session only.");
+        if (imageMode) {
+            generateImage(text);
             return;
         }
-        String endpoint = endpointInput.getText().toString().trim();
-        String model = modelInput.getText().toString().trim();
-        prefs.edit().putString("endpoint", endpoint).putString("model", model).apply();
+        String key = apiKeyInMemory;
+        if (key.isEmpty()) {
+            status.setText("Open Settings and enter your chat API key first.");
+            return;
+        }
+        String endpoint = prefs.getString("endpoint", "https://api.openai.com");
+        String model = prefs.getString("model", "gpt-4o-mini");
+        if (endpoint.trim().isEmpty() || model.trim().isEmpty()) {
+            status.setText("Open Settings and configure the chat URL and model.");
+            return;
+        }
         messageInput.setText("");
         history.add(new ChatMessage(true, text));
         appendBubble("You", text, true);
@@ -204,6 +293,91 @@ public class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private void generateImage(String prompt) {
+        String endpoint = prefs.getString("image_endpoint", "https://api.openai.com").trim();
+        String model = prefs.getString("image_model", "gpt-image-1").trim();
+        String key = apiKeyInMemory;
+        int backend = prefs.getInt("image_backend", 0);
+        int sizeIndex = prefs.getInt("image_size", 0);
+        String[] sizes = {"1024x1024", "1536x1024", "1024x1536"};
+        String size = sizes[Math.max(0, Math.min(sizeIndex, sizes.length - 1))];
+        if (endpoint.isEmpty() || (backend == 0 && (key.isEmpty() || model.isEmpty()))) {
+            status.setText("Open Settings and configure the image backend. Hosted APIs need a key and model.");
+            return;
+        }
+        messageInput.setText("");
+        history.add(new ChatMessage(true, "🎨 " + prompt));
+        appendBubble("You · image prompt", prompt, true);
+        saveHistory();
+        sendButton.setEnabled(false);
+        imageModeButton.setEnabled(false);
+        status.setText("Pupii is creating your image…");
+        ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(messageInput.getWindowToken(), 0);
+        executor.execute(() -> {
+            try {
+                Bitmap image = ImageGenerationClient.generate(endpoint, key, model, prompt, size, backend == 1);
+                runOnUiThread(() -> {
+                    latestBitmap = image;
+                    history.add(new ChatMessage(false, "Pupii created an image for: " + prompt));
+                    appendBubble("Pupii", "Here you go ✨", false);
+                    appendImage(image, prompt);
+                    saveHistory();
+                    status.setText("Image created in chat. Use Save image below it to keep a copy.");
+                    sendButton.setEnabled(true);
+                    imageModeButton.setEnabled(true);
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    status.setText("Image generation failed: " + (error.getMessage() == null ? error.toString() : error.getMessage()));
+                    sendButton.setEnabled(true);
+                    imageModeButton.setEnabled(true);
+                });
+            }
+        });
+    }
+
+    private void appendImage(Bitmap image, String prompt) {
+        ImageView view = new ImageView(this);
+        view.setImageBitmap(image);
+        view.setAdjustViewBounds(true);
+        view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams imageParams = new LinearLayout.LayoutParams(-1, -2);
+        imageParams.setMargins(dp(4), dp(4), dp(4), dp(4));
+        transcript.addView(view, imageParams);
+        Button save = new Button(this);
+        save.setText("Save image to gallery");
+        save.setOnClickListener(v -> saveImage(image));
+        transcript.addView(save, new LinearLayout.LayoutParams(-2, -2));
+        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private void saveImage(Bitmap image) {
+        if (Build.VERSION.SDK_INT < 29) {
+            Toast.makeText(this, "Gallery export requires Android 10 or newer.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, "Pupii_" + System.currentTimeMillis() + ".png");
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+            values.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Pupii");
+            values.put(MediaStore.Images.Media.IS_PENDING, 1);
+            Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new Exception("Android could not create a gallery entry.");
+            try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                if (out == null) throw new Exception("Could not open the gallery file.");
+                image.compress(Bitmap.CompressFormat.PNG, 100, out);
+            }
+            values.clear();
+            values.put(MediaStore.Images.Media.IS_PENDING, 0);
+            getContentResolver().update(uri, values, null, null);
+            Toast.makeText(this, "Saved to Pictures/Pupii.", Toast.LENGTH_LONG).show();
+        } catch (Exception error) {
+            Toast.makeText(this, "Could not save image: " + error.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void renderHistory() {
