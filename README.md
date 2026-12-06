@@ -1,5 +1,7 @@
 # Pupii
 
+![Pupii — see her visual reference](assets/gpt-icon.jpg)
+
 Pupii is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. This repository contains the plugin metadata, modular skill instructions, reference images, and optional video assets used by the Pupii experience.
 
 ## Personality and conversation
