@@ -108,6 +108,17 @@ public class MainActivity extends Activity {
         actions.addView(clearButton, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(actions);
 
+        Button imageButton = new Button(this);
+        imageButton.setText("🎨 Create image");
+        imageButton.setOnClickListener(v -> {
+            Intent intent = new Intent(this, ImageGeneratorActivity.class);
+            intent.putExtra("endpoint", endpointInput.getText().toString().trim());
+            intent.putExtra("model", "gpt-image-1");
+            intent.putExtra("api_key", keyInput.getText().toString());
+            startActivity(intent);
+        });
+        root.addView(imageButton, new LinearLayout.LayoutParams(-1, -2));
+
         scroll = new ScrollView(this);
         scroll.setFillViewport(false);
         transcript = new LinearLayout(this);
