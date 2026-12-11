@@ -54,6 +54,27 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(response.get_json()["reply"], "Hello from Pupii!")
         provider.assert_called_once()
 
+    def test_admin_first_login_forces_password_change(self):
+        response = self.client.post("/admin/login", data={"username": "admin", "password": "admin"})
+        self.assertEqual(response.status_code, 302)
+        page = self.client.get("/")
+        self.assertIn(b"Change your default password", page.data)
+        denied = self.client.post("/admin/settings", data={
+            "module": "openai", "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini"
+        })
+        self.assertEqual(denied.status_code, 403)
+        changed = self.client.post("/admin/change-password", data={
+            "password": "a-new-long-test-password", "confirm": "a-new-long-test-password"
+        })
+        self.assertEqual(changed.status_code, 200)
+        self.assertIn(b"Password changed", changed.data)
+        saved = self.client.post("/admin/settings", data={
+            "module": "openai", "base_url": "https://api.openai.com/v1",
+            "model": "gpt-4o-mini", "system_prompt": "Test prompt"
+        })
+        self.assertEqual(saved.status_code, 200)
+        self.assertIn(b"AI settings saved", saved.data)
+
 
 if __name__ == "__main__":
     unittest.main()
