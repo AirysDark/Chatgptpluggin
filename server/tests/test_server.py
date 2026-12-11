@@ -212,7 +212,7 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(answer, "Local model reply")
         local_reply.assert_called_once()
 
-    def test_local_model_scanner_lists_supported_files(self):
+    def test_local_model_scanner_lists_gguf_files_only(self):
         with tempfile.TemporaryDirectory() as module_dir:
             from pathlib import Path
             Path(module_dir, "SmolLM2-1.7B-Instruct-Q3_K_M.gguf").touch()
@@ -220,7 +220,7 @@ class PupiiServerTests(unittest.TestCase):
             Path(module_dir, "notes.txt").touch()
             with patch("webpanel.MODULE_DIR", Path(module_dir)):
                 self.assertEqual(webpanel.list_local_models(), [
-                    "SmolLM2-1.7B-Instruct-Q3_K_M.gguf", "weights.safetensors"
+                    "SmolLM2-1.7B-Instruct-Q3_K_M.gguf"
                 ])
 
     def test_chat_route_is_post_only(self):
