@@ -202,13 +202,13 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(response.get_json()["reply"], "Hello from Pupii!")
         provider.assert_called_once()
 
-    def test_local_provider_dispatches_without_remote_api_key(self):
+    def test_local_provider_dispatches_to_ai_server_without_remote_api_key(self):
         with patch("webpanel.get_provider_settings", return_value={
             "module": "local", "model": "test.gguf", "api_key": "", "base_url": ""
-        }), patch("app._local_reply", return_value="Local model reply") as local:
+        }), patch("app._ai_server_reply", return_value="AI-Server model reply") as forwarded:
             answer = __import__("app")._provider_reply([{"role": "user", "content": "hello"}])
-        self.assertEqual(answer, "Local model reply")
-        local.assert_called_once()
+        self.assertEqual(answer, "AI-Server model reply")
+        forwarded.assert_called_once()
 
     def test_local_model_scanner_lists_supported_files(self):
         with tempfile.TemporaryDirectory() as module_dir:
