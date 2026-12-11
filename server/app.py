@@ -215,7 +215,9 @@ def _local_reply(messages):
                 verbose=False,
             )
         except Exception as exc:
-            raise RuntimeError("Could not load the selected GGUF model. Check server memory and the llama-cpp-python installation.") from exc
+            app.logger.exception("Local model load failed for %s (%s: %s)", candidate.name, type(exc).__name__, exc)
+            detail = f"{type(exc).__name__}: {str(exc).strip()[:300]}"
+            raise RuntimeError("Could not load the selected GGUF model: " + detail) from exc
         cache.update(path=str(candidate), mtime=stat.st_mtime, size=stat.st_size, instance=instance)
     try:
         result = cache["instance"].create_chat_completion(
@@ -225,7 +227,10 @@ def _local_reply(messages):
         answer = result["choices"][0]["message"]["content"]
     except Exception as exc:
         app.logger.exception("Local model generation failed for %s (%s: %s)", candidate.name, type(exc).__name__, exc)
-        raise RuntimeError("The local model failed while generating a reply. Check the PythonAnywhere error log for the underlying model error.") from exc
+        # Surface a bounded diagnostic so the Android app can show the actual cause.
+        # The complete traceback remains in the private PythonAnywhere error log.
+        detail = f"{type(exc).__name__}: {str(exc).strip()[:300]}"
+        raise RuntimeError("Local model generation failed: " + detail) from exc
     if isinstance(answer, list):
         answer = "\\n".join(str(block.get("text", "")) for block in answer if isinstance(block, dict))
     answer = str(answer or "").strip()
