@@ -278,7 +278,7 @@ def _compact_local_messages(messages):
     user_messages = [m for m in valid if m.get("role") == "user"]
     latest_user = str(user_messages[-1].get("content", "")) if user_messages else ""
     user_prompt = latest_user.strip()[:1000]
-    user_prompt += "\\n\\nReply naturally and briefly."
+    user_prompt += " Reply naturally and briefly.""
     return [
         {"role": "system", "content": system[:prompt_limit]},
         {"role": "user", "content": user_prompt[:1200]},
