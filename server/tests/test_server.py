@@ -101,6 +101,30 @@ class PupiiServerTests(unittest.TestCase):
         estimated_tokens = sum(len(m["content"]) + 8 for m in fitted)
         self.assertLessEqual(estimated_tokens, 512 - 128 - 96)
 
+    def test_context_fitter_tokenizes_unchanged_content_only_once(self):
+        from app import _fit_local_messages
+
+        class CountingLlama:
+            def __init__(self):
+                self.calls = []
+
+            def n_ctx(self):
+                return 4096
+
+            def tokenize(self, value, add_bos=False):
+                content = value.decode("utf-8")
+                self.calls.append(content)
+                return list(value)
+
+        llama = CountingLlama()
+        messages = [
+            {"role": "system", "content": "Stable system instructions"},
+            {"role": "user", "content": "A short user message"},
+        ]
+        fitted = _fit_local_messages(messages, llama, 64)
+        self.assertEqual(fitted, messages)
+        self.assertEqual(llama.calls, ["Stable system instructions", "A short user message"])
+
     def test_local_prompt_is_compacted_like_ai_server(self):
         from app import _compact_local_messages
 
@@ -172,12 +196,20 @@ class PupiiServerTests(unittest.TestCase):
                     "PUPII_LOCAL_MAX_TOKENS": "32",
                 }, clear=False),
             ):
-                reply = _local_reply([
+                # Reset the process-local cache so this test verifies first-load and warm reuse.
+                from app import _LOCAL_MODEL_CACHE
+                _LOCAL_MODEL_CACHE.update(path=None, mtime=None, size=None, instance=None)
+                messages = [
                     {"role": "system", "content": "You are Pupii."},
                     {"role": "user", "content": "hello"},
-                ])
+                ]
+                reply = _local_reply(messages)
+                warm_reply = _local_reply(messages)
 
         self.assertEqual(reply, "Local test reply")
+        self.assertEqual(warm_reply, "Local test reply")
+        self.assertEqual(len(fake_instances), 1, "Warm request should reuse the loaded model")
+        self.assertEqual(len(fake_instances[0].calls), 2)
         options = fake_instances[0].options
         self.assertEqual(options["n_threads"], 4)
         self.assertEqual(options["n_threads_batch"], 4)
