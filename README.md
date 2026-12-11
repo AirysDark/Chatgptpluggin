@@ -43,7 +43,7 @@ The latest photo upload added these 16 files under `assets/`:
 - [photo6.jpg](assets/photo6.jpg)
 - [photo6d.jpg](assets/photo6d.jpg)
 
-Treat every filename as a separate asset. For ordinary photo requests, choose one listed asset and embed it with Markdown image syntax, for example `![Pupii](https://raw.githubusercontent.com/AirysDark/Chatgptpluggin/main/assets/photo1.jpg)`. Prefer not to repeat the immediately previous photo when that context is available. Do not guess what suffixes such as `d` or `n` mean. The older numbered-image references are no longer the authoritative list; verify files on the target branch before linking to them. The `assets/gpt-icon.jpg` file is the plugin icon and must not automatically be treated as a personal photo reference.
+The standalone Android app now detects Markdown image links in assistant replies, downloads supported HTTPS images, and displays them inline in the chat with a **Save photo to gallery** action; it does not open a browser for those image responses. This is implemented in the chat renderer, separate from image generation.\n\nTreat every filename as a separate asset. For ordinary photo requests, choose one listed asset and embed it with Markdown image syntax, for example `![Pupii](https://raw.githubusercontent.com/AirysDark/Chatgptpluggin/main/assets/photo1.jpg)`. Prefer not to repeat the immediately previous photo when that context is available. Do not guess what suffixes such as `d` or `n` mean. The older numbered-image references are no longer the authoritative list; verify files on the target branch before linking to them. The `assets/gpt-icon.jpg` file is the plugin icon and must not automatically be treated as a personal photo reference.
 
 ## Introduction and video library
 
