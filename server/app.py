@@ -208,12 +208,18 @@ def _local_reply(messages):
     cache = _LOCAL_MODEL_CACHE
     if (cache["path"], cache["mtime"], cache["size"]) != (str(candidate), stat.st_mtime, stat.st_size):
         try:
-            instance = Llama(
-                model_path=str(candidate),
-                n_ctx=int(os.environ.get("PUPII_LOCAL_CONTEXT_TOKENS", "4096")),
-                n_threads=max(1, int(os.environ.get("PUPII_LOCAL_THREADS", str(os.cpu_count() or 2)))),
-                verbose=False,
-            )
+            llama_options = {
+                "model_path": str(candidate),
+                # Conservative defaults for small CPU-only hosted environments.
+                "n_ctx": max(512, int(os.environ.get("PUPII_LOCAL_CONTEXT_TOKENS", "2048"))),
+                "n_threads": max(1, int(os.environ.get("PUPII_LOCAL_THREADS", str(min(2, os.cpu_count() or 2))))),
+                "n_batch": max(32, int(os.environ.get("PUPII_LOCAL_BATCH", "128"))),
+                "verbose": False,
+            }
+            chat_format = os.environ.get("PUPII_LOCAL_CHAT_FORMAT", "").strip()
+            if chat_format:
+                llama_options["chat_format"] = chat_format
+            instance = Llama(**llama_options)
         except Exception as exc:
             app.logger.exception("Local model load failed for %s (%s: %s)", candidate.name, type(exc).__name__, exc)
             detail = f"{type(exc).__name__}: {str(exc).strip()[:300]}"
@@ -222,7 +228,7 @@ def _local_reply(messages):
     try:
         result = cache["instance"].create_chat_completion(
             messages=messages, temperature=0.8,
-            max_tokens=int(os.environ.get("PUPII_LOCAL_MAX_TOKENS", "512")),
+            max_tokens=max(1, int(os.environ.get("PUPII_LOCAL_MAX_TOKENS", "256"))),
         )
         answer = result["choices"][0]["message"]["content"]
     except Exception as exc:
