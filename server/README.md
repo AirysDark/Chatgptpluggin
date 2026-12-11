@@ -124,3 +124,42 @@ python -m unittest discover -s tests -v
 ```
 
 The tests mock the model provider and do not make paid API calls.
+
+
+## Local GGUF performance tuning
+
+The local runtime caches the loaded GGUF model in each Python worker process. Requests within that process reuse the instance. Local inference is serialized within a worker because overlapping calls on one llama.cpp instance can be unsafe and can increase CPU contention. PythonAnywhere may run more than one worker/process; each process can still load its own model copy, so keep the web app's worker count conservative enough for the account's RAM limit.
+
+Useful optional environment variables (set in the WSGI configuration before importing `app`):
+
+| Variable | Default | Guidance |
+|---|---:|---|
+| `PUPII_LOCAL_CONTEXT_TOKENS` | `2048` | Larger contexts consume more memory and increase prompt evaluation cost. Keep it only as large as the model and conversation need. |
+| `PUPII_LOCAL_THREADS` | `4` | Benchmark `1`, `2`, and `4` on the actual account. More threads are not automatically faster under CPU quotas. |
+| `PUPII_LOCAL_THREADS_BATCH` | same as threads | Usually keep equal to or below the inference thread count on a CPU-limited host. |
+| `PUPII_LOCAL_BATCH` | `256` | If RAM pressure or load spikes occur, compare `128` with `256`; larger batches are not always faster for short prompts. |
+| `PUPII_LOCAL_MAX_TOKENS` | `64` | Higher limits allow longer replies but increase worst-case CPU time. Choose based on the reply length you actually need. |
+| `PUPII_LOCAL_PROMPT_CHARS` | `1800` | Limits the local system prompt before token fitting. Avoid reducing it without checking that important instructions remain. |
+| `PUPII_LOCAL_TEMPERATURE` | `0.75` | Sampling setting; changing it is a behaviour change, not a general speed optimisation. |
+
+### Benchmarking
+
+After selecting **Local** and a GGUF model in the admin panel, run this from the deployed server directory in a PythonAnywhere Bash console:
+
+```bash
+cd ~/Chatgptpluggin/server
+source .venv/bin/activate
+python benchmark_local.py
+```
+
+The benchmark reports cold-request time, warm-request mean/median/min/max, and process peak RSS. The application log separately records model-load duration, time to first generated text, total generation time, output token count and approximate output tokens/second. A cold request includes both model loading and generation, so use the log's model-load entry to distinguish them. Run at least three times after a web-app reload and compare results with identical model/settings.
+
+This script measures sequential requests in one process; it does not represent every PythonAnywhere worker or prove multi-user capacity. To measure CPU percentage and true concurrent load, use the account's own process/CPU monitoring and run a controlled test during a quiet period. Do not launch concurrent benchmark requests against a single CPU-bound model on a quota-limited account.
+
+### Hosting limitations
+
+- A PythonAnywhere web worker can keep its model cached, but process restarts/reloads clear that cache. Separate worker processes normally have separate model instances.
+- A single model instance is not shared across processes by this implementation. Multiple workers can multiply RAM use; one worker with serialized local inference is the safer starting point when memory is constrained.
+- Local llama.cpp inference is CPU-bound on a CPU-only host. Streaming is currently consumed internally and the Android endpoint returns one completed JSON reply; changing to end-to-end streaming would require coordinated API/client changes and is not part of this optimisation.
+- GGUF quantisation is selected when you choose/download the model file. This server does not convert models, and quantising a model requires an appropriate source model and a separate conversion workflow. No model has been replaced.
+- Benchmark results depend on the actual GGUF, its quantisation, PythonAnywhere's current CPU/RAM quota, and other account activity. Do not infer speed from thread count alone.
