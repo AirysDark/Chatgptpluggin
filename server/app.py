@@ -252,6 +252,10 @@ def open_chat():
     return response
 
 _LOCAL_MODEL_CACHE = {"path": None, "mtime": None, "size": None, "instance": None}
+# Cache only the stable system-prompt tokenisation across requests. User messages are
+# intentionally not retained here, keeping the cache small and avoiding retention of
+# user-provided text. Access is protected by _LOCAL_MODEL_LOCK in normal inference.
+_LOCAL_SYSTEM_TOKEN_CACHE = {"instance": None, "content": None, "tokens": None}
 # llama.cpp instances are not safe for overlapping generation calls. This lock also
 # prevents concurrent first requests from loading duplicate copies in one worker.
 _LOCAL_MODEL_LOCK = threading.RLock()
@@ -270,17 +274,30 @@ def _fit_local_messages(messages, llama, max_tokens):
     # total_tokens() loop repeatedly tokenised unchanged messages on every trim pass.
     token_cache = {}
 
-    def tokens_for(content):
+    def tokens_for(content, is_system=False):
         if content not in token_cache:
-            try:
-                token_cache[content] = llama.tokenize(content.encode("utf-8"), add_bos=False)
-            except (TypeError, AttributeError):
-                token_cache[content] = None
+            # The system prompt normally remains identical across turns. Reuse its
+            # token IDs between requests, while keeping per-request content local.
+            if is_system and (
+                _LOCAL_SYSTEM_TOKEN_CACHE["instance"] is llama
+                and _LOCAL_SYSTEM_TOKEN_CACHE["content"] == content
+            ):
+                token_cache[content] = _LOCAL_SYSTEM_TOKEN_CACHE["tokens"]
+            else:
+                try:
+                    tokens = llama.tokenize(content.encode("utf-8"), add_bos=False)
+                except (TypeError, AttributeError):
+                    tokens = None
+                token_cache[content] = tokens
+                if is_system and tokens is not None:
+                    _LOCAL_SYSTEM_TOKEN_CACHE.update(
+                        instance=llama, content=content, tokens=tokens
+                    )
         return token_cache[content]
 
     def token_count(message):
         content = str(message.get("content", ""))
-        tokens = tokens_for(content)
+        tokens = tokens_for(content, is_system=message.get("role") == "system")
         if tokens is None:
             # Fallback estimate for unusual llama-cpp-python versions.
             return max(1, len(content) // 3) + 8
