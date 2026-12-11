@@ -62,16 +62,18 @@ class PupiiServerTests(unittest.TestCase):
         provider.assert_called_once()
 
 
-    def test_local_module_forwards_to_existing_ai_server(self):
-        # Legacy saved "local" settings must not load a GGUF on PythonAnywhere.
+    def test_local_module_dispatches_to_local_model_and_ai_server_forwards(self):
         from app import _provider_reply
-        for module in ("local", "ai_server"):
-            with self.subTest(module=module), \
-                 patch("webpanel.get_provider_settings", return_value={"module": module}), \
-                 patch("app._ai_server_reply", return_value="Reply from AI-Server") as forwarded:
-                answer = _provider_reply([{"role": "user", "content": "hello"}])
-                self.assertEqual(answer, "Reply from AI-Server")
-                forwarded.assert_called_once()
+        with patch("webpanel.get_provider_settings", return_value={"module": "local"}), \
+             patch("app._local_reply", return_value="Reply from local model") as local_reply:
+            answer = _provider_reply([{"role": "user", "content": "hello"}])
+            self.assertEqual(answer, "Reply from local model")
+            local_reply.assert_called_once()
+        with patch("webpanel.get_provider_settings", return_value={"module": "ai_server"}), \
+             patch("app._ai_server_reply", return_value="Reply from AI-Server") as forwarded:
+            answer = _provider_reply([{"role": "user", "content": "hello"}])
+            self.assertEqual(answer, "Reply from AI-Server")
+            forwarded.assert_called_once()
 
     def test_local_prompt_is_trimmed_to_context_window(self):
         from app import _fit_local_messages
@@ -202,13 +204,13 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(response.get_json()["reply"], "Hello from Pupii!")
         provider.assert_called_once()
 
-    def test_local_provider_dispatches_to_ai_server_without_remote_api_key(self):
+    def test_local_provider_dispatches_to_local_model_without_remote_api_key(self):
         with patch("webpanel.get_provider_settings", return_value={
             "module": "local", "model": "test.gguf", "api_key": "", "base_url": ""
-        }), patch("app._ai_server_reply", return_value="AI-Server model reply") as forwarded:
+        }), patch("app._local_reply", return_value="Local model reply") as local_reply:
             answer = __import__("app")._provider_reply([{"role": "user", "content": "hello"}])
-        self.assertEqual(answer, "AI-Server model reply")
-        forwarded.assert_called_once()
+        self.assertEqual(answer, "Local model reply")
+        local_reply.assert_called_once()
 
     def test_local_model_scanner_lists_supported_files(self):
         with tempfile.TemporaryDirectory() as module_dir:
