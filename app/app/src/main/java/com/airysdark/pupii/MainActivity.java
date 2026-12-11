@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
@@ -91,19 +92,20 @@ public class MainActivity extends Activity {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(12), dp(10), dp(12), dp(10));
-        root.setBackgroundColor(Color.rgb(250, 247, 255));
+        root.setBackgroundColor(Color.rgb(16, 16, 20));
         setContentView(root);
 
         TextView title = new TextView(this);
         title.setText("🐾 Pupii");
         title.setTextSize(25);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(Color.rgb(72, 40, 120));
+        title.setTextColor(Color.rgb(255, 92, 154));
         root.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
         TextView subtitle = new TextView(this);
         subtitle.setText("Your chat companion — images are created right here.");
         subtitle.setTextSize(12);
+        subtitle.setTextColor(Color.rgb(170, 170, 170));
         root.addView(subtitle);
 
         LinearLayout actions = new LinearLayout(this);
@@ -131,18 +133,21 @@ public class MainActivity extends Activity {
         scroll.setFillViewport(false);
         transcript = new LinearLayout(this);
         transcript.setOrientation(LinearLayout.VERTICAL);
-        transcript.setPadding(0, dp(8), 0, dp(8));
+        transcript.setPadding(dp(2), dp(8), dp(2), dp(8));
+        transcript.setBackgroundColor(Color.rgb(13, 13, 18));
         scroll.addView(transcript);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         status = new TextView(this);
         status.setText("Open Settings to configure your chat and image provider.");
         status.setTextSize(12);
+        status.setTextColor(Color.rgb(170, 170, 170));
         root.addView(status);
 
         LinearLayout composer = new LinearLayout(this);
         composer.setGravity(Gravity.CENTER_VERTICAL);
         composer.setOrientation(LinearLayout.HORIZONTAL);
+        composer.setPadding(0, dp(6), 0, 0);
         imageModeButton = new Button(this);
         imageModeButton.setText("🎨 Image");
         imageModeButton.setOnClickListener(v -> toggleImageMode());
@@ -151,6 +156,9 @@ public class MainActivity extends Activity {
         messageInput.setSingleLine(false);
         messageInput.setMaxLines(4);
         messageInput.setTextSize(15);
+        messageInput.setTextColor(Color.rgb(238, 238, 238));
+        messageInput.setHintTextColor(Color.rgb(145, 145, 155));
+        messageInput.setBackground(makeRoundedBackground(Color.rgb(17, 17, 24), Color.rgb(68, 68, 78), 10));
         messageInput.setHint("Message Pupii…");
         messageInput.setPadding(dp(8), dp(4), dp(8), dp(4));
         composer.addView(messageInput, new LinearLayout.LayoutParams(0, -2, 1));
@@ -466,13 +474,14 @@ public class MainActivity extends Activity {
             TextView bubble = new TextView(this);
             bubble.setText(who + "\n" + displayText);
             bubble.setTextSize(15);
-            bubble.setTextColor(Color.rgb(38, 32, 45));
+            bubble.setTextColor(Color.rgb(238, 238, 238));
             bubble.setAutoLinkMask(Linkify.WEB_URLS);
             bubble.setMovementMethod(LinkMovementMethod.getInstance());
-            bubble.setPadding(dp(12), dp(9), dp(12), dp(9));
-            bubble.setBackgroundColor(user ? Color.rgb(225, 211, 255) : Color.WHITE);
+            bubble.setPadding(dp(12), dp(10), dp(12), dp(10));
+            bubble.setBackground(makeRoundedBackground(user ? Color.rgb(48, 32, 42) : Color.rgb(32, 32, 39),
+                    user ? Color.rgb(105, 54, 78) : Color.rgb(53, 53, 64), 12));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.setMargins(0, dp(4), 0, dp(4));
+            lp.setMargins(user ? dp(42) : 0, dp(4), user ? 0 : dp(42), dp(4));
             transcript.addView(bubble, lp);
         }
         for (String[] image : images) appendRemoteImage(image[1], image[0]);
@@ -480,8 +489,13 @@ public class MainActivity extends Activity {
             TextView bubble = new TextView(this);
             bubble.setText(who);
             bubble.setTextSize(15);
-            bubble.setPadding(dp(12), dp(9), dp(12), dp(9));
-            transcript.addView(bubble);
+            bubble.setTextColor(Color.rgb(238, 238, 238));
+            bubble.setPadding(dp(12), dp(10), dp(12), dp(10));
+            bubble.setBackground(makeRoundedBackground(user ? Color.rgb(48, 32, 42) : Color.rgb(32, 32, 39),
+                    user ? Color.rgb(105, 54, 78) : Color.rgb(53, 53, 64), 12));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.setMargins(user ? dp(42) : 0, dp(4), user ? 0 : dp(42), dp(4));
+            transcript.addView(bubble, lp);
         }
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
     }
@@ -549,6 +563,14 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
             history.clear();
         }
+    }
+
+    private GradientDrawable makeRoundedBackground(int fillColor, int strokeColor, int radiusDp) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(fillColor);
+        shape.setCornerRadius(dp(radiusDp));
+        shape.setStroke(dp(1), strokeColor);
+        return shape;
     }
 
     private int dp(int value) {
