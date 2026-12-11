@@ -469,8 +469,10 @@ public class MainActivity extends Activity {
         status.setText("Pupii is thinking…");
         ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE))
                 .hideSoftInputFromWindow(messageInput.getWindowToken(), 0);
+        // Freeze the selected mode for this request; changing Settings must not reroute an
+        // already-submitted message while it waits in the executor queue.
+        final boolean offlineRequest = isOfflineMode();
         executor.execute(() -> {
-            boolean offlineRequest = isOfflineMode();
             try {
                 String answer;
                 if (offlineRequest) {
