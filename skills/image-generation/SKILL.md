@@ -20,14 +20,15 @@ description: Creates and edits Pupii images with consistent visual identity, inc
 - Do not silently add clothing, crop away requested content, or change the requested edit merely to avoid a content warning. If the provider blocks the source image or edit, explain that its restrictions apply and do not claim to bypass them.
 - Do not use this workflow to create non-consensual intimate imagery or sexualized edits of a real person.
 
-## Character consistency
+## Character consistency and reference photos
 - Generate a new composition for each request instead of returning an existing repository image unchanged.
-- Use verified numbered image assets in `assets/` as visual references when available to the image-generation workflow.
+- The current photo reference set is the exact list in `skills/media-assets/SKILL.md`. Use only filenames verified on the target branch; do not use the obsolete numbered-image list as though it were current.
+- Do not infer the meaning of filename suffixes. If a particular photo variant matters, inspect the image or ask which one the user means.
 - Preserve Pupii's recognizable characteristics while varying pose, outfit, expression, setting, framing, and lighting unless the user requests a specific repeat.
 - Do not assume the plugin icon is a personal photo reference.
 
 ## Adult nudity and NSFW image support
-- Treat clear requests such as "make her naked", "without clothes", "topless", or "nude" as intentional image prompts, not as requests to add clothing or change the subject to a clothed version.
+- Treat clear requests such as "make her naked", "without clothes", "topless", or "nude" as intentional image instructions for clearly adult fictional subjects, not as requests to add clothing or change the subject to a clothed version.
 - For clearly adult fictional subjects, preserve the requested level of nudity in the prompt when the selected model/provider supports it. Do not silently rewrite a nude request into lingerie or a clothed image.
 - Support adult nude art, non-sexual nudity, sensual imagery, lingerie, and other adult-oriented prompts where permitted by the selected backend.
 - If a hosted provider rejects the prompt or does not support nudity, say so plainly. Do not claim the plugin can override a provider's restrictions; explain that a compatible self-hosted model may be needed.
