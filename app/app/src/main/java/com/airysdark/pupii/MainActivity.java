@@ -304,7 +304,7 @@ public class MainActivity extends Activity {
         executor.execute(() -> {
             try {
                 if (aiServerClient == null) aiServerClient = new AIServerChatClient(AI_SERVER_URL, "", "");
-                String answer = aiServerClient.reply(text, importedPluginInstructions);
+                String answer = aiServerClient.reply(text, systemPrompt, importedPluginInstructions);
                 runOnUiThread(() -> {
                     history.add(new ChatMessage(false, answer));
                     appendBubble("Pupii", answer, false);
@@ -334,7 +334,7 @@ public class MainActivity extends Activity {
         executor.execute(() -> {
             try {
                 if (aiServerClient == null) aiServerClient = new AIServerChatClient(AI_SERVER_URL, "", "");
-                String answer = aiServerClient.reply("Please create an image for this prompt: " + prompt, importedPluginInstructions);
+                String answer = aiServerClient.reply("Please create an image for this prompt: " + prompt, systemPrompt, importedPluginInstructions);
                 runOnUiThread(() -> {
                     history.add(new ChatMessage(false, answer));
                     appendBubble("Pupii", answer, false);
