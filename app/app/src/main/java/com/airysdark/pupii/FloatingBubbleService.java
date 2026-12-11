@@ -24,7 +24,7 @@ import java.io.InputStream;
 public class FloatingBubbleService extends Service {
     private static final String CHANNEL_ID = "pupii_bubble";
     private WindowManager windowManager;
-    private ImageView bubble
+    private ImageView bubble;
     private WindowManager.LayoutParams params;
 
     @Override public void onCreate() {
