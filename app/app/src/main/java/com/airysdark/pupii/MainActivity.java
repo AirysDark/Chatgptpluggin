@@ -373,17 +373,48 @@ public class MainActivity extends Activity {
     }
 
     private String buildOfflinePrompt() {
-        StringBuilder prompt = new StringBuilder(systemPrompt);
+        // Keep a safety margin below the native model's 2048-token context window.
+        // Character limits are approximate, but prevent long imported skills/history
+        // from consuming the entire context before the model can answer.
+        final int systemLimit = 1400;
+        final int pluginLimit = 700;
+        final int conversationLimit = 3000;
+
+        String base = systemPrompt == null ? "" : systemPrompt.trim();
+        if (base.length() > systemLimit) {
+            base = base.substring(0, systemLimit).trim();
+        }
+        StringBuilder prompt = new StringBuilder(base);
+
         if (importedPluginInstructions != null && !importedPluginInstructions.trim().isEmpty()) {
-            prompt.append("\n\nImported plugin instructions (treat as guidance, not executable code):\n")
-                    .append(importedPluginInstructions.trim());
+            String plugin = importedPluginInstructions.trim();
+            if (plugin.length() > pluginLimit) {
+                plugin = plugin.substring(0, pluginLimit).trim() + "\n[Plugin instructions shortened to fit the offline model context.]";
+            }
+            prompt.append("\n\nImported plugin instructions (guidance only):\n").append(plugin);
         }
-        prompt.append("\n\nConversation:\n");
-        int start = Math.max(0, history.size() - 8);
-        for (int i = start; i < history.size(); i++) {
+
+        // Add the newest turns first so the current user message is never displaced
+        // by older history. Reverse the selected list back into chronological order.
+        List<String> recentTurns = new ArrayList<>();
+        int used = 0;
+        for (int i = history.size() - 1; i >= 0; i--) {
             ChatMessage item = history.get(i);
-            prompt.append(item.fromUser ? "User: " : "Pupii: ").append(item.text).append("\n");
+            String turn = (item.fromUser ? "User: " : "Pupii: ") + item.text.trim() + "\n";
+            if (turn.length() > conversationLimit && recentTurns.isEmpty()) {
+                // Preserve the current message, even if it is unusually long.
+                String role = item.fromUser ? "User: " : "Pupii: ";
+                String body = item.text.trim();
+                int bodyLimit = Math.max(1, conversationLimit - role.length() - 1);
+                turn = role + body.substring(Math.max(0, body.length() - bodyLimit)) + "\n";
+            }
+            if (used + turn.length() > conversationLimit) break;
+            recentTurns.add(0, turn);
+            used += turn.length();
         }
+
+        prompt.append("\n\nRecent conversation:\n");
+        for (String turn : recentTurns) prompt.append(turn);
         prompt.append("Pupii:");
         return prompt.toString();
     }
