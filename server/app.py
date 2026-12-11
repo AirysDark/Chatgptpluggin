@@ -289,6 +289,8 @@ def _local_reply(messages):
     stat = candidate.stat()
     cache = _LOCAL_MODEL_CACHE
     if (cache["path"], cache["mtime"], cache["size"]) != (str(candidate), stat.st_mtime, stat.st_size):
+        load_started = time.monotonic()
+        app.logger.info("Local model load started: file=%s size_bytes=%s", candidate.name, stat.st_size)
         try:
             llama_options = {
                 "model_path": str(candidate),
@@ -307,14 +309,21 @@ def _local_reply(messages):
             detail = f"{type(exc).__name__}: {str(exc).strip()[:300]}"
             raise RuntimeError("Could not load the selected GGUF model: " + detail) from exc
         cache.update(path=str(candidate), mtime=stat.st_mtime, size=stat.st_size, instance=instance)
+        app.logger.info("Local model load completed: file=%s elapsed_seconds=%.2f",
+                        candidate.name, time.monotonic() - load_started)
     max_tokens = max(1, int(os.environ.get("PUPII_LOCAL_MAX_TOKENS", "256")))
     fitted_messages = _fit_local_messages(messages, cache["instance"], max_tokens)
+    generation_started = time.monotonic()
+    app.logger.info("Local generation started: file=%s messages=%s max_tokens=%s",
+                    candidate.name, len(fitted_messages), max_tokens)
     try:
         result = cache["instance"].create_chat_completion(
             messages=fitted_messages, temperature=0.8,
             max_tokens=max_tokens,
         )
         answer = result["choices"][0]["message"]["content"]
+        app.logger.info("Local generation completed: file=%s elapsed_seconds=%.2f",
+                        candidate.name, time.monotonic() - generation_started)
     except Exception as exc:
         app.logger.exception("Local model generation failed for %s (%s: %s)", candidate.name, type(exc).__name__, exc)
         # Surface a bounded diagnostic so the Android app can show the actual cause.
@@ -348,9 +357,13 @@ def _provider_reply(messages):
         "Authorization": "Bearer " + api_key, "Content-Type": "application/json", "Accept": "application/json"
     }, method="POST")
     timeout = max(10.0, min(float(os.environ.get("OPENAI_TIMEOUT_SECONDS", "240")), 270.0))
+    provider_started = time.monotonic()
+    app.logger.info("Remote provider request started: model=%s timeout_seconds=%s", model, timeout)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as response:
             result = json.loads(response.read().decode("utf-8"))
+        app.logger.info("Remote provider request completed: model=%s elapsed_seconds=%.2f",
+                        model, time.monotonic() - provider_started)
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):
             raise RuntimeError("The configured AI provider rejected the API key or access.") from exc
@@ -374,12 +387,15 @@ def _provider_reply(messages):
 @app.post("/chat")
 def chat():
     # App chat is intentionally unauthenticated as requested; protect this endpoint with host-level controls if public.
+    request_id = secrets.token_hex(4)
+    request_started = time.monotonic()
     body = request.get_json(silent=True) or {}
     message = str(body.get("message", "")).strip()
     if not message:
         return _json_error("Message cannot be empty.", 400)
     if len(message) > MAX_MESSAGE_CHARS:
         return _json_error("Message is too long.", 413)
+    app.logger.info("Chat request started: id=%s message_chars=%s", request_id, len(message))
     cookie_chat_id = request.cookies.get("AI_chat", "")
     body_chat_id = str(body.get("conversation_id", "")).strip()
     conversation_id = cookie_chat_id or body_chat_id
@@ -407,16 +423,20 @@ def chat():
     try:
         answer = _provider_reply([{"role": "system", "content": prompt}] + history)
     except RuntimeError as exc:
-        app.logger.warning("Chat provider request failed: %s", str(exc))
+        app.logger.warning("Chat request failed: id=%s elapsed_seconds=%.2f error=%s",
+                           request_id, time.monotonic() - request_started, str(exc))
         return _json_error(str(exc), 502)
     except Exception:
-        app.logger.exception("Unexpected error while generating a chat reply")
+        app.logger.exception("Unexpected chat error: id=%s elapsed_seconds=%.2f",
+                             request_id, time.monotonic() - request_started)
         return _json_error("Unexpected server error while generating the reply.", 500)
     now = int(time.time())
     db.execute("INSERT INTO messages(conversation_id, role, content, created_at) VALUES (?, 'assistant', ?, ?)",
                (conversation_id, answer, now))
     db.execute("UPDATE chats SET updated_at = ? WHERE conversation_id = ?", (now, conversation_id))
     db.commit()
+    app.logger.info("Chat request completed: id=%s elapsed_seconds=%.2f reply_chars=%s",
+                    request_id, time.monotonic() - request_started, len(answer))
     return jsonify({"ok": True, "reply": answer, "conversation_id": conversation_id})
 
 _init_db()
