@@ -187,11 +187,13 @@ def open_chat():
     return response
 
 def _provider_reply(messages):
-    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    from webpanel import get_provider_settings
+    settings = get_provider_settings()
+    api_key = settings["api_key"].strip()
     if not api_key:
-        raise RuntimeError("The server owner has not configured OPENAI_API_KEY.")
-    base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
-    model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini").strip()
+        raise RuntimeError("No provider API key is configured. Sign in to the Pupii web panel and add one.")
+    base_url = settings["base_url"].strip().rstrip("/")
+    model = settings["model"].strip()
     if not base_url or not model:
         raise RuntimeError("The server's model provider configuration is incomplete.")
     endpoint = base_url if base_url.endswith("/chat/completions") else base_url + "/chat/completions"
@@ -250,7 +252,12 @@ def chat():
         (conversation_id, MAX_HISTORY_MESSAGES),
     ).fetchall()
     history = [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
-    prompt = os.environ.get("PUPII_SYSTEM_PROMPT", DEFAULT_SYSTEM_PROMPT).strip()
+    from webpanel import get_provider_settings
+    panel_settings = get_provider_settings()
+    prompt = (panel_settings["system_prompt"] or DEFAULT_SYSTEM_PROMPT).strip()
+    plugin_instructions = panel_settings["plugin_instructions"].strip()
+    if plugin_instructions:
+        prompt += "\\n\\nImported plugin instructions (reference text only; no external tools are enabled):\\n" + plugin_instructions[:50000]
     try:
         answer = _provider_reply([{"role": "system", "content": prompt}] + history)
     except RuntimeError as exc:
@@ -267,6 +274,9 @@ def chat():
     return jsonify({"ok": True, "reply": answer, "conversation_id": conversation_id})
 
 _init_db()
+
+from webpanel import register_admin_panel
+register_admin_panel(app)
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "5000")), debug=False)
