@@ -148,19 +148,6 @@ final class AIServerChatClient {
         cookies.put("AI_chat", conversationId);
     }
 
-    private void ensureChatTitle() throws Exception {
-        if (conversationId == null || conversationId.trim().isEmpty()) {
-            throw new IllegalStateException("No active AI Server conversation is selected.");
-        }
-        JSONObject renamed = post("/api/chats/rename", new JSONObject()
-                .put("conversation_id", conversationId)
-                .put("title", CHAT_TITLE));
-        if (!renamed.optBoolean("ok", true)) {
-            throw new IllegalStateException("Could not set AI Server chat name to "
-                    + CHAT_TITLE + ": " + renamed.optString("error", "rename failed"));
-        }
-    }
-
     private String resolveImageUrl(String path) {
         if (path == null || path.trim().isEmpty()) return "";
         String value = path.trim();
