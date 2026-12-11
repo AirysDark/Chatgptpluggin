@@ -510,7 +510,9 @@ def _provider_reply(messages):
     """Use AI-Server for local inference; its saved settings choose the actual model/provider."""
     from webpanel import get_provider_settings
     settings = get_provider_settings()
-    if settings["module"] in ("local", "ai_server"):
+    if settings["module"] == "local":
+        return _local_reply(messages)
+    if settings["module"] == "ai_server":
         return _ai_server_reply(messages)
     api_key = settings["api_key"].strip()
     if not api_key:
