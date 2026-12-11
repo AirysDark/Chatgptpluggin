@@ -1,7 +1,7 @@
 package com.airysdark.pupii
 
-import io.aatricks.llmedge.InferenceParams
-import io.aatricks.llmedge.SmolLM
+import io.aatricks.llmedge.text.runtime.SmolLM
+import kotlinx.coroutines.runBlocking
 
 /**
  * Owns one native llama.cpp model instance. The selected GGUF is loaded locally;
@@ -17,7 +17,7 @@ class OfflineModelRuntime {
             engine?.close()
             engine = null
             val next = SmolLM()
-            next.load(modelPath, InferenceParams(contextSize = 2048L))
+            runBlocking { next.load(modelPath, SmolLM.InferenceParams(contextSize = 2048L, numThreads = 4, generationThreads = 2, nGpuLayers = 0)) }
             engine = next
             loadedPath = modelPath
         }
