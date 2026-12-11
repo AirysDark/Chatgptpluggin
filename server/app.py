@@ -376,7 +376,7 @@ def _compact_local_messages(messages):
         compacted.append({"role": "user", "content": latest_user[-1200:]})
     # Keep anti-repetition guidance even when the configurable prompt is truncated.
     system_text = system[:prompt_limit].rstrip()
-    system_text += "\\n\\nRESPONSE VARIETY: Answer the latest user message specifically. Do not reuse a previous answer or generic template when the question has changed. Avoid repeating points already covered; use recent conversation for context and add new, relevant information."
+    system_text += "\n\nRESPONSE VARIETY: Answer the latest user message specifically. Do not reuse a previous answer or generic template when the question has changed. Avoid repeating points already covered; use recent conversation for context and add new, relevant information."
     return [{"role": "system", "content": system_text}] + compacted
 
 
