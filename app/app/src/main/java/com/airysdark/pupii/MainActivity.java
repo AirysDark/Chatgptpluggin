@@ -38,7 +38,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.InputStream;
-import java.io.File;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -52,7 +51,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final int REQUEST_IMPORT_PLUGIN = 4102;
-    private static final String AI_SERVER_URL = "https://airysdarkx2.pythonanywhere.com";
+    private static final String AI_SERVER_URL = "https://ai-server.ddns.net";
     static final class ChatMessage {
         final boolean fromUser;
         final String text;
@@ -70,7 +69,6 @@ public class MainActivity extends Activity {
     private String systemPrompt = "You are Pupii, a helpful and playful assistant. Be concise and honest.";
     private String importedPluginInstructions = "";
     private AIServerChatClient aiServerClient;
-    private final OfflineModelRuntime offlineRuntime = new OfflineModelRuntime();
     private boolean imageMode = false;
     private Bitmap latestBitmap;
 
@@ -84,7 +82,7 @@ public class MainActivity extends Activity {
         renderHistory();
         String loadedPlugin = prefs.getString("imported_plugin_name", "");
         if (!loadedPlugin.isEmpty()) status.setText("Plugin active: " + loadedPlugin + ". Instructions will be included in chat requests.");
-        if (isOfflineMode()) updateOfflineStatus(); else connectToServer();
+        connectToServer();
         if (!prefs.getBoolean("bubble_first_open_prompted", false)) {
             root.post(this::askAboutBubbleOnFirstOpen);
         }
@@ -126,7 +124,7 @@ public class MainActivity extends Activity {
         root.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Your chat companion · Online server or private offline AI.");
+        subtitle.setText("Your chat companion — connected to your Pupii server.");
         subtitle.setTextSize(12);
         subtitle.setTextColor(Color.rgb(170, 170, 170));
         root.addView(subtitle);
@@ -150,10 +148,6 @@ public class MainActivity extends Activity {
             status.setText("Chat history cleared.");
         });
         actions.addView(clearButton, new LinearLayout.LayoutParams(0, -2, 1));
-        Button settingsButton = new Button(this);
-        settingsButton.setText("⚙ Settings");
-        settingsButton.setOnClickListener(v -> showSettings());
-        actions.addView(settingsButton, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(actions);
 
         scroll = new ScrollView(this);
@@ -258,168 +252,6 @@ public class MainActivity extends Activity {
         status.setText("Connected server supports text chat; image generation is not configured.");
     }
 
-    private boolean isOfflineMode() {
-        return "offline".equals(prefs.getString("chat_mode", "server"));
-    }
-
-    private void updateOfflineStatus() {
-        String id = prefs.getString("offline_model_id", "qwen15");
-        try {
-            File file = OfflineModelCatalog.file(this, id);
-            if (file.isFile() && file.length() > 1024 * 1024) {
-                status.setText("Offline · " + OfflineModelCatalog.byId(id).name + " · Ready on this phone.");
-            } else {
-                status.setText("Offline mode selected · Download the model in Settings before chatting.");
-            }
-        } catch (Exception error) {
-            status.setText("Offline mode selected · Choose a model in Settings.");
-        }
-    }
-
-    private void showSettings() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(20), dp(8), dp(20), dp(4));
-
-        TextView modeLabel = new TextView(this);
-        modeLabel.setText("Chat mode");
-        panel.addView(modeLabel);
-        Spinner modeSpinner = new Spinner(this);
-        String[] modes = {"Online · AI Server", "Offline · This phone only"};
-        modeSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, modes));
-        modeSpinner.setSelection(isOfflineMode() ? 1 : 0);
-        panel.addView(modeSpinner);
-
-        TextView modelLabel = new TextView(this);
-        modelLabel.setText("Offline model (GGUF)");
-        modelLabel.setPadding(0, dp(14), 0, 0);
-        panel.addView(modelLabel);
-        Spinner modelSpinner = new Spinner(this);
-        String[] modelNames = new String[OfflineModelCatalog.MODELS.length];
-        String[] modelIds = new String[OfflineModelCatalog.MODELS.length];
-        int selected = 1;
-        String savedId = prefs.getString("offline_model_id", "qwen15");
-        for (int i = 0; i < OfflineModelCatalog.MODELS.length; i++) {
-            OfflineModelCatalog.Model model = OfflineModelCatalog.MODELS[i];
-            modelNames[i] = model.name;
-            modelIds[i] = model.id;
-            if (model.id.equals(savedId)) selected = i;
-        }
-        modelSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, modelNames));
-        modelSpinner.setSelection(selected);
-        panel.addView(modelSpinner);
-
-        TextView modelStatus = new TextView(this);
-        modelStatus.setPadding(0, dp(10), 0, dp(4));
-        panel.addView(modelStatus);
-        Runnable refreshModelStatus = () -> {
-            String id = modelIds[modelSpinner.getSelectedItemPosition()];
-            File file = OfflineModelCatalog.file(this, id);
-            modelStatus.setText(file.isFile() && file.length() > 1024 * 1024
-                    ? "Downloaded · " + String.format(java.util.Locale.US, "%.2f GB", file.length() / 1073741824.0)
-                    : "Not downloaded · Wi-Fi recommended · " + OfflineModelCatalog.byId(id).size);
-        };
-        modelSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) { refreshModelStatus.run(); }
-            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
-        });
-        refreshModelStatus.run();
-
-        Button downloadButton = new Button(this);
-        downloadButton.setText("Download selected model");
-        panel.addView(downloadButton);
-        downloadButton.setOnClickListener(v -> {
-            String id = modelIds[modelSpinner.getSelectedItemPosition()];
-            downloadButton.setEnabled(false);
-            modelStatus.setText("Starting download…");
-            executor.execute(() -> {
-                try {
-                    File downloaded = OfflineModelDownloader.download(this, id, (count, total) -> runOnUiThread(() -> {
-                        String amount = String.format(java.util.Locale.US, "%.1f MB", count / 1048576.0);
-                        String full = total > 0 ? String.format(java.util.Locale.US, " / %.1f MB", total / 1048576.0) : "";
-                        modelStatus.setText("Downloading " + amount + full);
-                    }));
-                    runOnUiThread(() -> {
-                        modelStatus.setText("Download complete · " + downloaded.getName());
-                        downloadButton.setEnabled(true);
-                        Toast.makeText(this, "Offline model downloaded.", Toast.LENGTH_LONG).show();
-                    });
-                } catch (Exception error) {
-                    runOnUiThread(() -> {
-                        modelStatus.setText("Download failed: " + error.getMessage());
-                        downloadButton.setEnabled(true);
-                    });
-                }
-            });
-        });
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Pupii Settings")
-                .setView(panel)
-                .setPositiveButton("Save", null)
-                .setNegativeButton("Cancel", null)
-                .create();
-        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            boolean offline = modeSpinner.getSelectedItemPosition() == 1;
-            String id = modelIds[modelSpinner.getSelectedItemPosition()];
-            prefs.edit().putString("chat_mode", offline ? "offline" : "server")
-                    .putString("offline_model_id", id).apply();
-            aiServerClient = null;
-            dialog.dismiss();
-            if (offline) updateOfflineStatus(); else connectToServer();
-            Toast.makeText(this, offline ? "Offline mode selected. Chat runs on this phone." : "Online AI Server mode selected.", Toast.LENGTH_LONG).show();
-        }));
-        dialog.show();
-    }
-
-    private String buildOfflinePrompt() {
-        // Keep the serialized prompt comfortably below the 2048-token native
-        // context window. Character counts are approximate; leave room for the
-        // model's prompt template and generated answer.
-        final int systemLimit = 900;
-        final int pluginLimit = 350;
-        final int conversationLimit = 1000;
-
-        String base = systemPrompt == null ? "" : systemPrompt.trim();
-        if (base.length() > systemLimit) {
-            base = base.substring(0, systemLimit).trim();
-        }
-        StringBuilder prompt = new StringBuilder(base);
-
-        if (importedPluginInstructions != null && !importedPluginInstructions.trim().isEmpty()) {
-            String plugin = importedPluginInstructions.trim();
-            if (plugin.length() > pluginLimit) {
-                plugin = plugin.substring(0, pluginLimit).trim() + "\n[Plugin instructions shortened to fit the offline model context.]";
-            }
-            prompt.append("\n\nImported plugin instructions (guidance only):\n").append(plugin);
-        }
-
-        // Add the newest turns first so the current user message is never displaced
-        // by older history. Reverse the selected list back into chronological order.
-        List<String> recentTurns = new ArrayList<>();
-        int used = 0;
-        for (int i = history.size() - 1; i >= 0; i--) {
-            ChatMessage item = history.get(i);
-            String turn = (item.fromUser ? "User: " : "Pupii: ") + item.text.trim() + "\n";
-            if (turn.length() > conversationLimit && recentTurns.isEmpty()) {
-                // Preserve the newest turn, especially the current user message.
-                // Keep its beginning so the model sees the actual request first.
-                String role = item.fromUser ? "User: " : "Pupii: ";
-                String body = item.text.trim();
-                int bodyLimit = Math.max(1, conversationLimit - role.length() - 1);
-                turn = role + body.substring(0, Math.min(body.length(), bodyLimit)) + "\n";
-            }
-            if (used + turn.length() > conversationLimit) break;
-            recentTurns.add(0, turn);
-            used += turn.length();
-        }
-
-        prompt.append("\n\nRecent conversation:\n");
-        for (String turn : recentTurns) prompt.append(turn);
-        prompt.append("Pupii:");
-        return prompt.toString();
-    }
-
     private void connectToServer() {
         status.setText("Connecting to Pupii…");
         executor.execute(() -> {
@@ -469,33 +301,20 @@ public class MainActivity extends Activity {
         status.setText("Pupii is thinking…");
         ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE))
                 .hideSoftInputFromWindow(messageInput.getWindowToken(), 0);
-        // Freeze the selected mode for this request; changing Settings must not reroute an
-        // already-submitted message while it waits in the executor queue.
-        final boolean offlineRequest = isOfflineMode();
         executor.execute(() -> {
             try {
-                String answer;
-                if (offlineRequest) {
-                    String modelId = prefs.getString("offline_model_id", "qwen15");
-                    File modelFile = OfflineModelCatalog.file(this, modelId);
-                    if (!modelFile.isFile() || modelFile.length() < 1024 * 1024) {
-                        throw new IllegalStateException("Offline model is not downloaded. Open Settings and download the selected GGUF model.");
-                    }
-                    answer = offlineRuntime.reply(modelFile.getAbsolutePath(), buildOfflinePrompt());
-                } else {
-                    if (aiServerClient == null) aiServerClient = new AIServerChatClient(AI_SERVER_URL, "", "");
-                    answer = aiServerClient.reply(text, importedPluginInstructions);
-                }
+                if (aiServerClient == null) aiServerClient = new AIServerChatClient(AI_SERVER_URL, "", "");
+                String answer = aiServerClient.reply(text, importedPluginInstructions);
                 runOnUiThread(() -> {
                     history.add(new ChatMessage(false, answer));
                     appendBubble("Pupii", answer, false);
                     saveHistory();
-                    status.setText(offlineRequest ? "Offline · Ready on this phone." : "Online · Connected and ready.");
+                    status.setText("Connected · Ready.");
                     sendButton.setEnabled(true);
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
-                    status.setText((offlineRequest ? "Offline chat failed: " : "Online chat failed: ") + error.getMessage());
+                    status.setText("Connection/chat failed: " + error.getMessage());
                     sendButton.setEnabled(true);
                 });
             }
@@ -707,7 +526,6 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        offlineRuntime.close();
         executor.shutdown();
         super.onDestroy();
     }

@@ -23,9 +23,7 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions uploads 
 
 ## Chat setup
 
-Open **⚙ Settings** to choose **Online · AI Server** or **Offline · This phone only**. Online mode uses `https://ai-server.ddns.net/` and `/api/pupii/chat`. Offline mode does not call the AI Server or any remote inference API: it loads the selected GGUF model with the bundled llama.cpp-based `llmedge` runtime and generates replies on the phone. The first offline setup requires downloading a model over the internet; once downloaded, text chat works without a connection.
-
-Available downloads are Qwen2.5 0.5B Instruct Q4_K_M (~0.5 GB), Qwen2.5 1.5B Instruct Q4_K_M (~1.1 GB), and Qwen2.5 3B Instruct Q4_K_M (~2.0 GB). Choose the smallest model if storage or memory is tight; the 1.5B option is the recommended starting point. Model files are stored in app-private storage. The app now requires Android 11 or newer because of the bundled native inference runtime.
+The app automatically connects to the Pupii server at `https://ai-server.ddns.net/`. There is no in-app AI/backend selector or settings screen. On launch, it checks `/api/health`, then sends messages to `/api/pupii/chat` and reuses the returned conversation ID. This endpoint does not require an app email, password, or login cookie. **The app does not download, install, or run Llama or any GGUF model.** Model selection and inference happen server-side.
 
 The fixed server URL in the app must point to the host running this repository's `server/app.py`. The root URL (`/`) opens the separate browser admin panel and may ask for its admin username/password; that is not an Android chat login. If the app asks for credentials, the deployed host may be serving the wrong application or an outdated server build. A GET request to `/api/pupii/chat` should return HTTP 405 because the route accepts POST; HTTP 404 suggests a stale or different deployment.
 

@@ -33,13 +33,7 @@ final class AIServerChatClient {
     }
 
     synchronized void checkConnection() throws Exception {
-        JSONObject health = request("GET", "/api/health", null);
-        if (!health.optBoolean("ok", false)
-                || !"pupii-server".equals(health.optString("service", ""))) {
-            throw new IllegalStateException(
-                    "The configured URL did not return the Pupii Server health response. "
-                            + "Check that Online mode points to the Chatgptpluggin PythonAnywhere server.");
-        }
+        request("GET", "/api/health", null);
     }
 
     synchronized String reply(String message, String pluginInstructions) throws Exception {
