@@ -62,6 +62,17 @@ class PupiiServerTests(unittest.TestCase):
         provider.assert_called_once()
 
 
+    def test_local_module_forwards_to_existing_ai_server(self):
+        # Legacy saved "local" settings must not load a GGUF on PythonAnywhere.
+        from app import _provider_reply
+        for module in ("local", "ai_server"):
+            with self.subTest(module=module), \
+                 patch("webpanel.get_provider_settings", return_value={"module": module}), \
+                 patch("app._ai_server_reply", return_value="Reply from AI-Server") as forwarded:
+                answer = _provider_reply([{"role": "user", "content": "hello"}])
+                self.assertEqual(answer, "Reply from AI-Server")
+                forwarded.assert_called_once()
+
     def test_local_prompt_is_trimmed_to_context_window(self):
         from app import _fit_local_messages
 
