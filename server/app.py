@@ -1,0 +1,272 @@
+"""Small, persistent Pupii chat API designed for PythonAnywhere WSGI hosting."""
+from __future__ import annotations
+import hashlib, hmac, json, os, secrets, sqlite3, time, urllib.error, urllib.request
+from pathlib import Path
+from flask import Flask, g, jsonify, make_response, request
+
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024
+APP_DIR = Path(__file__).resolve().parent
+DATA_DIR = Path(os.environ.get("PUPII_DATA_DIR", str(APP_DIR / "instance"))).expanduser()
+DB_PATH = Path(os.environ.get("PUPII_DB_PATH", str(DATA_DIR / "pupii.sqlite3"))).expanduser()
+SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
+MAX_MESSAGE_CHARS = 20_000
+MAX_HISTORY_MESSAGES = 24
+DEFAULT_SYSTEM_PROMPT = """You are Pupii, a playful, affectionate, cheeky, and helpful assistant.
+Be warm and natural, concise by default, and practical when the user needs help.
+Be honest about uncertainty and about tools you can or cannot use. Do not claim to have
+generated, uploaded, or viewed an image unless that capability actually succeeded.
+Respect user boundaries and keep sexual content consensual and non-graphic.
+"""
+
+def _db():
+    if "db" not in g:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(str(DB_PATH), timeout=20)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA foreign_keys=ON")
+        g.db = connection
+    return g.db
+
+@app.teardown_appcontext
+def _close_db(_error):
+    connection = g.pop("db", None)
+    if connection is not None:
+        connection.close()
+
+def _init_db():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(str(DB_PATH), timeout=20)
+    try:
+        connection.executescript("""
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS chats (
+                conversation_id TEXT PRIMARY KEY, title TEXT NOT NULL, updated_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id TEXT NOT NULL REFERENCES chats(conversation_id) ON DELETE CASCADE,
+                role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+                content TEXT NOT NULL, created_at INTEGER NOT NULL
+            );
+        """)
+        connection.commit()
+    finally:
+        connection.close()
+
+def _json_error(message, status):
+    return jsonify({"ok": False, "error": message}), status
+
+def _token_hash(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+def _current_session():
+    token = request.cookies.get("AI_session", "")
+    if not token:
+        return None
+    now = int(time.time())
+    row = _db().execute(
+        "SELECT email, expires_at FROM sessions WHERE token_hash = ? AND expires_at > ?",
+        (_token_hash(token), now),
+    ).fetchone()
+    if row is None:
+        _db().execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
+    return row
+
+def _require_session():
+    session = _current_session()
+    if session is None:
+        return _json_error("Authentication required. Sign in again in Pupii Settings.", 401)
+    return session
+
+def _ensure_pupii_chat():
+    db = _db()
+    row = db.execute(
+        "SELECT conversation_id, title, updated_at FROM chats WHERE lower(title) = 'pupii' ORDER BY updated_at DESC LIMIT 1"
+    ).fetchone()
+    if row is None:
+        conversation_id = "pupii-" + secrets.token_urlsafe(18)
+        now = int(time.time())
+        db.execute("INSERT INTO chats(conversation_id, title, updated_at) VALUES (?, 'pupii', ?)", (conversation_id, now))
+        db.commit()
+        row = db.execute(
+            "SELECT conversation_id, title, updated_at FROM chats WHERE conversation_id = ?", (conversation_id,)
+        ).fetchone()
+    return row
+
+@app.get("/")
+def index():
+    return jsonify({"service": "Pupii Server", "status": "ok", "health": "/api/health"})
+
+@app.get("/api/health")
+def health():
+    return jsonify({"ok": True, "service": "pupii-server"})
+
+@app.post("/api/auth/login")
+def login():
+    expected_email = os.environ.get("PUPII_LOGIN_EMAIL", "").strip()
+    expected_password = os.environ.get("PUPII_LOGIN_PASSWORD", "")
+    if not expected_email or not expected_password:
+        return _json_error("Server login is not configured. Set PUPII_LOGIN_EMAIL and PUPII_LOGIN_PASSWORD.", 503)
+    body = request.get_json(silent=True) or {}
+    email, password = str(body.get("email", "")).strip(), str(body.get("password", ""))
+    if not hmac.compare_digest(email.casefold(), expected_email.casefold()) or not hmac.compare_digest(password, expected_password):
+        return _json_error("Invalid email or password.", 401)
+    token, now = secrets.token_urlsafe(32), int(time.time())
+    db = _db()
+    db.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
+    db.execute("INSERT INTO sessions(token_hash, email, expires_at) VALUES (?, ?, ?)",
+               (_token_hash(token), expected_email, now + SESSION_TTL_SECONDS))
+    db.commit()
+    _ensure_pupii_chat()
+    response = make_response(jsonify({"ok": True, "ais": [{
+        "ai_id": "pupii-default", "name": "Pupii", "active": True, "setup_complete": True
+    }]}))
+    response.set_cookie("AI_session", token, max_age=SESSION_TTL_SECONDS, httponly=True,
+        secure=request.is_secure or request.headers.get("X-Forwarded-Proto", "").lower() == "https",
+        samesite="Lax", path="/")
+    return response
+
+@app.get("/api/auth/me")
+def auth_me():
+    session = _current_session()
+    if session is None:
+        return _json_error("Authentication required.", 401)
+    return jsonify({"ok": True, "email": session["email"], "ais": [{
+        "ai_id": "pupii-default", "name": "Pupii", "active": True, "setup_complete": True
+    }]})
+
+@app.post("/api/auth/logout")
+def logout():
+    token = request.cookies.get("AI_session", "")
+    if token:
+        _db().execute("DELETE FROM sessions WHERE token_hash = ?", (_token_hash(token),))
+        _db().commit()
+    response = make_response(jsonify({"ok": True}))
+    response.delete_cookie("AI_session", path="/")
+    response.delete_cookie("AI_chat", path="/")
+    return response
+
+@app.post("/api/ai/select")
+def select_ai():
+    session = _require_session()
+    if isinstance(session, tuple):
+        return session
+    body = request.get_json(silent=True) or {}
+    if body.get("ai_id") != "pupii-default":
+        return _json_error("Unknown AI profile.", 404)
+    return jsonify({"ok": True, "ai_id": "pupii-default"})
+
+@app.get("/api/chats")
+def list_chats():
+    session = _require_session()
+    if isinstance(session, tuple):
+        return session
+    chat = _ensure_pupii_chat()
+    return jsonify({"ok": True, "chats": [{
+        "conversation_id": chat["conversation_id"], "title": chat["title"], "updated_at": chat["updated_at"]
+    }]})
+
+@app.post("/api/chats/open")
+def open_chat():
+    session = _require_session()
+    if isinstance(session, tuple):
+        return session
+    body = request.get_json(silent=True) or {}
+    conversation_id = str(body.get("conversation_id", ""))
+    chat = _db().execute("SELECT conversation_id FROM chats WHERE conversation_id = ?", (conversation_id,)).fetchone()
+    if chat is None:
+        return _json_error("Chat not found.", 404)
+    response = make_response(jsonify({"ok": True, "conversation_id": conversation_id}))
+    response.set_cookie("AI_chat", conversation_id, httponly=True,
+        secure=request.is_secure or request.headers.get("X-Forwarded-Proto", "").lower() == "https",
+        samesite="Lax", path="/")
+    return response
+
+def _provider_reply(messages):
+    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("The server owner has not configured OPENAI_API_KEY.")
+    base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
+    model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini").strip()
+    if not base_url or not model:
+        raise RuntimeError("The server's model provider configuration is incomplete.")
+    endpoint = base_url if base_url.endswith("/chat/completions") else base_url + "/chat/completions"
+    payload = json.dumps({"model": model, "messages": messages, "temperature": 0.8}).encode("utf-8")
+    req = urllib.request.Request(endpoint, data=payload, headers={
+        "Authorization": "Bearer " + api_key, "Content-Type": "application/json", "Accept": "application/json"
+    }, method="POST")
+    timeout = max(10.0, min(float(os.environ.get("OPENAI_TIMEOUT_SECONDS", "240")), 270.0))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            raise RuntimeError("The configured AI provider rejected the API key or access.") from exc
+        if exc.code == 429:
+            raise RuntimeError("The AI provider is rate-limiting requests. Wait a moment and try again.") from exc
+        raise RuntimeError("The AI provider returned HTTP " + str(exc.code) + ".") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError("The AI provider could not be reached or timed out.") from exc
+    try:
+        content = result["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("The AI provider returned an unexpected response format.") from exc
+    if isinstance(content, list):
+        content = "\n".join(str(block.get("text", "")) for block in content if isinstance(block, dict))
+    answer = str(content or "").strip()
+    if not answer:
+        raise RuntimeError("The AI provider returned an empty response.")
+    return answer
+
+@app.post("/chat")
+def chat():
+    session = _require_session()
+    if isinstance(session, tuple):
+        return session
+    body = request.get_json(silent=True) or {}
+    message = str(body.get("message", "")).strip()
+    if not message:
+        return _json_error("Message cannot be empty.", 400)
+    if len(message) > MAX_MESSAGE_CHARS:
+        return _json_error("Message is too long.", 413)
+    cookie_chat_id = request.cookies.get("AI_chat", "")
+    body_chat_id = str(body.get("conversation_id", "")).strip()
+    conversation_id = cookie_chat_id or body_chat_id
+    if not conversation_id:
+        conversation_id = _ensure_pupii_chat()["conversation_id"]
+    if _db().execute("SELECT 1 FROM chats WHERE conversation_id = ?", (conversation_id,)).fetchone() is None:
+        return _json_error("Chat not found. Reopen Pupii from the app.", 404)
+    db, now = _db(), int(time.time())
+    db.execute("INSERT INTO messages(conversation_id, role, content, created_at) VALUES (?, 'user', ?, ?)",
+               (conversation_id, message, now))
+    db.execute("UPDATE chats SET updated_at = ? WHERE conversation_id = ?", (now, conversation_id))
+    db.commit()
+    rows = db.execute(
+        "SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
+        (conversation_id, MAX_HISTORY_MESSAGES),
+    ).fetchall()
+    history = [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
+    prompt = os.environ.get("PUPII_SYSTEM_PROMPT", DEFAULT_SYSTEM_PROMPT).strip()
+    try:
+        answer = _provider_reply([{"role": "system", "content": prompt}] + history)
+    except RuntimeError as exc:
+        app.logger.warning("Chat provider request failed: %s", str(exc))
+        return _json_error(str(exc), 502)
+    except Exception:
+        app.logger.exception("Unexpected error while generating a chat reply")
+        return _json_error("Unexpected server error while generating the reply.", 500)
+    now = int(time.time())
+    db.execute("INSERT INTO messages(conversation_id, role, content, created_at) VALUES (?, 'assistant', ?, ?)",
+               (conversation_id, answer, now))
+    db.execute("UPDATE chats SET updated_at = ? WHERE conversation_id = ?", (now, conversation_id))
+    db.commit()
+    return jsonify({"ok": True, "reply": answer, "conversation_id": conversation_id})
+
+_init_db()
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "5000")), debug=False)
