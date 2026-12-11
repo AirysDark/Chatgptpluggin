@@ -16,7 +16,7 @@ MODULES = {
     "local": {"label":"Local GGUF model (server/module)", "base_url":"", "model":"", "hint":"Loads a GGUF model file from this PythonAnywhere app’s server/module folder. Requires llama-cpp-python installed in this app’s virtualenv and enough RAM/CPU."},
     "ai_server": {"label":"AI-Server (uses its saved model settings)", "base_url":"https://ai-server.ddns.net", "model":"", "hint":"Forwards chat to your existing AI-Server. Its saved provider, local model, personality, memory and conversation settings are used; this PythonAnywhere app does not load GGUF files."},
     "huggingface": {"label":"Hugging Face Inference API", "base_url":"https://router.huggingface.co/v1", "model":"Qwen/Qwen2.5-0.5B-Instruct", "hint":"Uses Hugging Face Inference Providers through the OpenAI-compatible chat completions API. Requires a Hugging Face access token with permission to call Inference Providers."},
-    "openai": {"label":"OpenAI API", "base_url":"https://api.openai.com/v1", "model":"gpt-4o-mini", "hint":"Hosted OpenAI-compatible API; requires an API key."},
+    "openai": {"label":"OpenAI API", "base_url":"https://api.openai.com/v1", "model":"gpt-5.4-nano", "hint":"Hosted OpenAI-compatible API; requires an API key."},
     "ollama": {"label":"Ollama (server-local) ", "base_url":"http://127.0.0.1:11434/v1", "model":"llama3.2", "hint":"Works only if Ollama is running on the same host as this server."},
     "lmstudio": {"label":"LM Studio (server-local)", "base_url":"http://127.0.0.1:1234/v1", "model":"local-model", "hint":"Works only if LM Studio is running on the same host as this server."},
     "custom": {"label":"Custom OpenAI-compatible endpoint", "base_url":"", "model":"", "hint":"Use an endpoint reachable from the server."},
