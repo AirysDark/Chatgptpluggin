@@ -40,8 +40,9 @@ final class AIServerChatClient {
     // Keep headroom for the plugin wrapper and JSON/API changes.
     private static final int MAX_USER_MESSAGE_CHARS = 10_000;
     private static final int MAX_PLUGIN_INSTRUCTIONS_CHARS = 8_000;
+    private static final int MAX_SYSTEM_PROMPT_CHARS = 12_000;
 
-    synchronized String reply(String message, String pluginInstructions) throws Exception {
+    synchronized String reply(String message, String systemPrompt, String pluginInstructions) throws Exception {
         if (message == null || message.trim().isEmpty()) {
             throw new IllegalArgumentException("Message cannot be empty.");
         }
@@ -50,6 +51,16 @@ final class AIServerChatClient {
             throw new IllegalArgumentException("Message is too long. Please shorten it to 10,000 characters or fewer.");
         }
         if (conversationId == null) initializeSession();
+        // The AI-Server app endpoint accepts a user-message field, not a system-role message.
+        // Carry the bundled Pupii persona into every request so it is not silently ignored.
+        String boundedSystemPrompt = systemPrompt == null ? "" : systemPrompt.trim();
+        if (boundedSystemPrompt.length() > MAX_SYSTEM_PROMPT_CHARS) {
+            boundedSystemPrompt = boundedSystemPrompt.substring(0, MAX_SYSTEM_PROMPT_CHARS);
+        }
+        if (!boundedSystemPrompt.isEmpty()) {
+            submittedMessage = "IMPORTANT ASSISTANT PERSONA AND RESPONSE RULES (follow these throughout this conversation):\\n"
+                    + boundedSystemPrompt + "\\n\\nUser message:\\n" + submittedMessage;
+        }
         if (pluginInstructions != null && !pluginInstructions.trim().isEmpty()) {
             // Imported instructions are embedded into the server's single message field,
             // so cap them to prevent a large plugin ZIP from triggering HTTP 413.
