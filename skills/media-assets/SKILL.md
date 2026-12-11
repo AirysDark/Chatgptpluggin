@@ -6,11 +6,11 @@ description: Finds and shares Pupii's verified repository images and videos usin
 # Pupii Media Assets
 
 ## Photo requests: send an existing photo
-- When a user asks for a photo/picture of Pupii or says "send me a photo", "show me your photo", or "send another", choose an existing file from the verified list below and embed it in the reply with Markdown image syntax. Do not default to image generation for this request.
+- When a user asks for a photo/picture of Pupii or says "send me a photo", "show me your photo", or "send another", choose an existing file from the verified list below and include **both** an inline Markdown image and a separate clickable direct link to the same photo URL. Do not default to image generation for this request.
 - Use a direct raw URL in the form `https://raw.githubusercontent.com/AirysDark/Chatgptpluggin/main/assets/<exact-filename>`, substituting only a filename listed below.
 - If conversation context shows which photo was just sent, choose a different available file where possible. If the user names a specific filename/variant, use that exact file.
 - Do not assume what suffixes such as `d` or `n` mean. The filenames are distinct assets; do not rename them or silently substitute one variant for another.
-- If the client does not render remote Markdown images, provide a direct link to the exact GitHub asset and be transparent that it may open separately.
+- Always put the direct link on its own line under the image, e.g. `[Open photo directly](https://raw.githubusercontent.com/AirysDark/Chatgptpluggin/main/assets/photo1.jpg)`. The clickable fallback should point to the exact same verified asset as the inline image. If inline rendering fails, the user can open the link separately.
 - Only generate a new image if the user explicitly asks for a new image, a different composition, or an edit.
 
 ## Verified photo asset filenames
