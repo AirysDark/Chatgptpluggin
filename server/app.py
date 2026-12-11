@@ -1,6 +1,7 @@
 """Small, persistent Pupii chat API designed for PythonAnywhere WSGI hosting."""
 from __future__ import annotations
-import hashlib, hmac, json, os, secrets, sqlite3, time, urllib.error, urllib.request
+import hashlib, hmac, json, os, secrets, sqlite3, time, urllib.error, urllib.request, logging
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from flask import Flask, g, jsonify, make_response, request
 
@@ -9,6 +10,29 @@ app.config["MAX_CONTENT_LENGTH"] = 101 * 1024 * 1024  # allow up to 100 MB uploa
 APP_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("PUPII_DATA_DIR", str(APP_DIR / "instance"))).expanduser()
 DB_PATH = Path(os.environ.get("PUPII_DB_PATH", str(DATA_DIR / "pupii.sqlite3"))).expanduser()
+ERROR_LOG_PATH = Path(os.environ.get("PUPII_ERROR_LOG", str(DATA_DIR / "pupii-errors.log"))).expanduser()
+
+def _configure_error_logging():
+    """Persist server diagnostics in a bounded rotating log file."""
+    try:
+        ERROR_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        if not any(getattr(handler, "baseFilename", None) == str(ERROR_LOG_PATH.resolve())
+                   for handler in app.logger.handlers):
+            handler = RotatingFileHandler(
+                ERROR_LOG_PATH, maxBytes=1024 * 1024, backupCount=3, encoding="utf-8"
+            )
+            handler.setLevel(logging.INFO)
+            handler.setFormatter(logging.Formatter(
+                "%(asctime)s UTC %(levelname)s %(name)s: %(message)s",
+                datefmt="%Y-%m-%d %H:%M:%S",
+            ))
+            app.logger.addHandler(handler)
+        app.logger.setLevel(logging.INFO)
+    except OSError:
+        # Keep the app available if the host's log directory is not writable.
+        app.logger.exception("Could not initialise the Pupii error log at %s", ERROR_LOG_PATH)
+
+_configure_error_logging()
 SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 MAX_MESSAGE_CHARS = 20_000
 MAX_HISTORY_MESSAGES = 24
