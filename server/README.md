@@ -2,23 +2,26 @@
 
 A standalone Flask backend and browser-based admin panel for the native Pupii Android app in ../app/. It lives in this repository and does not modify or depend on the separate AirysDark/AI-Server project.
 
-Open the server root URL (`/`) for the admin website. The browser admin panel remains password-protected; on a fresh database, sign in with `admin` / `admin` and immediately set a new password of at least 12 characters. This is separate from app chat, which no longer requires an app user email or password.
+Open the server root URL (`/`) for the browser admin panel. The admin panel is password-protected; on a fresh database, its initial credentials are `admin` / `admin`, and it requires you to set a new password immediately. **This is only the server configuration panel login. The Android chat flow does not require an account, password, or login cookie.**
 
 The panel lets you select an OpenAI-compatible provider preset (OpenAI, Ollama, LM Studio, or custom), set the model/base URL/API key, edit system instructions, and upload a plugin manifest JSON or paste plugin instructions. Imported plugin manifests are stored as metadata/instructions only; this does **not** execute the plugin's API or give the model tools. Ollama/LM Studio presets work only if that service is reachable from the server host; `127.0.0.1` on PythonAnywhere refers to PythonAnywhere, not your phone or home computer.
 
-It implements the legacy-style session endpoints the Android client currently calls:
+## API routes
 
-- GET /api/health
-- POST /api/auth/login, GET /api/auth/me, POST /api/auth/logout
-- POST /api/ai/select
-- GET /api/chats, POST /api/chats/open
-- POST /chat
+- `GET /` — browser admin panel (login required for settings)
+- `GET /api/health` — public health check
+- `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout` — legacy session API
+- `POST /api/ai/select`, `GET /api/chats`, `POST /api/chats/open` — legacy chat-management API
+- `POST /chat` — chat API used by the current Android client
+- `POST /api/pupii/chat` — alias for the Android chat API
 
-The backend automatically creates and reuses a conversation named `pupii`, persists chat messages in SQLite, and forwards each request to the configured OpenAI-compatible inference API. **The model runs on the configured inference server, not inside the Android app or this Flask web process.** This project does not download or load GGUF files and does not require `llama-cpp-python`. The provider API key remains on the server. The app chat endpoint is unauthenticated, so anyone who can reach its URL can submit chat requests; use access controls and rate limiting if it should not be public.
+Both chat routes accept JSON containing `message` and an optional `conversation_id`. They do not require app login. Opening a POST-only route in a browser sends GET and should return HTTP 405 if the route is present; HTTP 404 indicates that the deployed application does not expose that path.
+
+The backend automatically creates and reuses a conversation named `pupii`, persists chat messages in SQLite, and forwards each request to the configured OpenAI-compatible inference API. **The model runs on the configured inference server, not inside the Android app or this Flask web process.** This project does not download or load GGUF files and does not require `llama-cpp-python`. The provider API key remains on the server. The chat endpoint is unauthenticated, so anyone who can reach its URL can submit chat requests; use access controls and rate limiting if it should not be public.
 
 ## Important capability boundary
 
-This is a text-chat server. It does not implement image generation or plugin tool execution. The app's separate image-provider settings remain separate. Imported plugin instructions are currently passed by the Android client as part of the user message; they do not grant the server additional tools or permissions.
+This is a text-chat server. It does not implement image generation or plugin tool execution. The app's separate image-provider settings remain separate. Imported plugin instructions are passed as context; they do not grant the server additional tools or permissions.
 
 ## 1. Prepare PythonAnywhere
 
@@ -26,23 +29,23 @@ This is a text-chat server. It does not implement image generation or plugin too
 2. Clone this repository (or upload the server directory) into your home directory.
 3. Create a virtual environment and install Flask:
 
-~~~bash
+```bash
 cd ~/Chatgptpluggin/server
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-~~~
+```
 
 Use the actual clone directory if you chose a different folder name. Select a Python version supported by your PythonAnywhere account when creating the web app.
 
-## 2. Create the web app
+## 2. Configure the web app
 
-1. Open Web in PythonAnywhere.
-2. Choose Add a new web app, select Manual configuration, and select the same Python version used for the virtual environment. Do not choose the Flask quickstart; this project supplies its own application.
-3. Set Virtualenv to the full path, for example: /home/YOUR_USERNAME/Chatgptpluggin/server/.venv.
-4. Open the WSGI configuration file shown on the Web tab. Replace its application section with the following, editing the username and repository path:
+1. Open **Web** in PythonAnywhere.
+2. Choose **Manual configuration** and select the same Python version used for the virtual environment.
+3. Set Virtualenv to the full path, for example `/home/YOUR_USERNAME/Chatgptpluggin/server/.venv`.
+4. In the WSGI configuration file, make sure the project directory points to this repository's `server` directory:
 
-~~~python
+```python
 import os
 import sys
 
@@ -50,8 +53,6 @@ PROJECT_DIR = "/home/YOUR_USERNAME/Chatgptpluggin/server"
 if PROJECT_DIR not in sys.path:
     sys.path.insert(0, PROJECT_DIR)
 
-# Keep these secrets in the private PythonAnywhere WSGI file.
-# Do not paste real secrets into this public repository.
 os.environ["OPENAI_API_KEY"] = "your-provider-api-key"
 os.environ["OPENAI_BASE_URL"] = "https://api.openai.com/v1"
 os.environ["OPENAI_MODEL"] = "gpt-4o-mini"
@@ -59,66 +60,58 @@ os.environ["OPENAI_TIMEOUT_SECONDS"] = "240"
 os.environ["PUPII_DATA_DIR"] = "/home/YOUR_USERNAME/.pupii"
 
 from app import app as application
-~~~
+```
 
-Replace YOUR_USERNAME and the provider configuration examples as appropriate. Keep the WSGI file private. The Android app chat flow does not use the admin panel password or require an app email/password. The browser admin panel remains independently password-protected.
+Replace the username and provider configuration examples as appropriate. Keep this WSGI file private. **Do not use the `PUPII_APP_USER_ID` or `PUPII_APP_AI_ID` settings from the separate `AirysDark/AI-Server` project for this standalone server**; this app uses its own SQLite storage and provider settings.
 
-The SQLite database is placed outside the code directory so it survives code updates. Ensure the directory is writable by your PythonAnywhere user.
+The SQLite database is placed outside the code directory so it survives code updates. Ensure the directory is writable by your PythonAnywhere user. If the WSGI file was changed, click **Reload** on the Web tab after updating the code.
 
-## 3. Reload and test
+## 3. Test the deployment
 
-1. Click Reload on PythonAnywhere's Web tab.
-2. Open https://YOUR_USERNAME.pythonanywhere.com/api/health in a browser. Expected JSON:
+1. Open `https://YOUR_HOST/api/health`. Expected JSON:
 
-~~~json
+```json
 {"ok":true,"service":"pupii-server"}
-~~~
+```
 
-3. Open the website root URL and sign in to the admin panel. On a fresh database, the default admin credentials may be `admin` / `admin`; immediately change the password if so. In **AI module**, set the inference provider's base URL/model and API key. Save settings, then test chat. Do not put provider keys in a URL or share them in screenshots/logs.
+2. Open `https://YOUR_HOST/api/pupii/chat` in a browser. Because this is a POST-only endpoint, HTTP 405 is expected and confirms the route is registered. HTTP 404 means the deployed app does not have the route or the request is reaching another app.
+3. Open the root URL to access the admin panel. On a fresh database, sign in with `admin` / `admin`, then immediately set a unique password of at least 12 characters.
+4. In **AI module**, configure the provider base URL, model and API key, then save the settings.
+5. In Pupii > Settings, select **AI Server** and set its URL to the same host, without an extra path. Send a chat message; no app login should be requested.
 
-PythonAnywhere free accounts may restrict outbound Internet access and/or the providers they can reach. If the provider call fails, check your account's current outbound-access rules and the Web tab's error log. The server returns a short provider error instead of exposing raw provider response bodies.
-
-## 4. Configure the Android app
-
-In Pupii > Settings:
-
-- Chat backend: AI Server (recommended)
-- AI Server URL: https://YOUR_USERNAME.pythonanywhere.com (no extra path required)
-Save settings, return to chat, and send a message. The Android client checks `/api/health` and posts the message to `/chat`; it does not log in or load a local model. Use HTTPS, not plain HTTP, for a hosted deployment.
+PythonAnywhere accounts may restrict outbound Internet access and/or the providers they can reach. If the provider call fails, check the Web tab's error log and the account's current outbound-access rules. The server returns a short provider error rather than exposing raw provider response bodies.
 
 ## Configuration reference
 
 | Variable | Purpose | Default |
 |---|---|---|
-| OPENAI_API_KEY | Provider secret stored server-side | Required |
-| OPENAI_BASE_URL | OpenAI-compatible API base URL | https://api.openai.com/v1 |
-| OPENAI_MODEL | Chat model identifier | gpt-4o-mini |
-| OPENAI_TIMEOUT_SECONDS | Provider request timeout, capped at 270 seconds | 240 |
-| PUPII_DATA_DIR | Persistent writable directory for SQLite | server/instance |
-| PUPII_SYSTEM_PROMPT | Optional server-side persona prompt | Built-in Pupii prompt |
+| `OPENAI_API_KEY` | Provider secret stored server-side | Required unless configured in the admin panel |
+| `OPENAI_BASE_URL` | OpenAI-compatible API base URL | `https://api.openai.com/v1` |
+| `OPENAI_MODEL` | Chat model identifier | `gpt-4o-mini` |
+| `OPENAI_TIMEOUT_SECONDS` | Provider request timeout, capped at 270 seconds | `240` |
+| `PUPII_DATA_DIR` | Persistent writable directory for SQLite | `server/instance` |
 
 ## Data and security
 
-- Session tokens are random, stored in SQLite as SHA-256 hashes, and expire after 30 days.
-- AI_session and AI_chat cookies are HttpOnly and SameSite=Lax; cookies are marked Secure when the request is HTTPS (including the common forwarded-protocol header).
-- Provider keys and login credentials must only be configured on the host, never committed here. Website-stored provider keys are persisted in the private SQLite database; restrict access to the data directory and use HTTPS.
-- Chat transcripts are stored in the SQLite database under PUPII_DATA_DIR. Protect that directory and back it up privately if you need backups.
+- Session tokens for the legacy session API are random, stored in SQLite as SHA-256 hashes, and expire after 30 days.
+- Admin session cookies are HttpOnly and SameSite=Strict; session cookies are marked Secure when the request is HTTPS (including the common forwarded-protocol header).
+- Provider keys and admin credentials must only be configured on the host, never committed here. Website-stored provider keys are persisted in the private SQLite database; restrict access to the data directory and use HTTPS.
+- Chat transcripts and admin settings are stored in SQLite under `PUPII_DATA_DIR`. Protect that directory and back it up privately if you need backups.
 - This initial version is designed for a private deployment, not a public multi-user service. Do not share the URL as an open public chatbot without adding per-user accounts, abuse controls, request limits, and operational monitoring.
-- Use only a provider/model whose terms and content policies fit your intended use.
 
 ## Troubleshooting
 
-- Provider connection errors: verify the configured inference server URL, model name, API key, and outbound connectivity. Model loading/inference is the responsibility of the configured inference server, not this Flask app.
-- HTTP 502 provider error: verify OPENAI_API_KEY, model name, base URL, provider balance/limits, and PythonAnywhere outbound access. Check the PythonAnywhere error log for details.
-- The app cannot get a reply: check `/api/health`, then confirm the configured inference API is reachable and its base URL/model/API key are correct.
-- Slow replies: the Android client read timeout is 300 seconds. PythonAnywhere and the provider may impose their own request-duration limits, so the client timeout alone cannot override host limits.
+- **HTTP 404 on `/api/pupii/chat`:** check that PythonAnywhere is importing `app.py` from this repository's `server` directory, update the deployed files from the current branch, and reload the web app. A browser GET to this POST-only route should return 405, not 404.
+- **App asks for an account/password:** the root URL is the protected browser admin panel. The Android chat API does not need that login. In the app, choose **AI Server** and make sure its URL points to this Flask server rather than a different backend.
+- **HTTP 502 provider error:** verify the provider API key, model, base URL, provider limits and outbound connectivity. Check the PythonAnywhere error log for details.
+- **Slow replies:** the Android client read timeout is 300 seconds. PythonAnywhere and the provider may impose their own request-duration limits.
 
-## Local test
+## Local tests
 
 From the server directory, install requirements and run:
 
-~~~bash
+```bash
 python -m unittest discover -s tests -v
-~~~
+```
 
-The test suite mocks the model provider; it does not make paid API calls.
+The tests mock the model provider and do not make paid API calls.
