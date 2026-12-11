@@ -471,9 +471,9 @@ public class MainActivity extends Activity {
                 .hideSoftInputFromWindow(messageInput.getWindowToken(), 0);
         executor.execute(() -> {
             try {
-                if (aiServerClient == null) aiServerClient = new AIServerChatClient(AI_SERVER_URL, "", "");
                 String answer;
-                if (isOfflineMode()) {
+                boolean offlineRequest = isOfflineMode();
+                if (offlineRequest) {
                     String modelId = prefs.getString("offline_model_id", "qwen15");
                     File modelFile = OfflineModelCatalog.file(this, modelId);
                     if (!modelFile.isFile() || modelFile.length() < 1024 * 1024) {
@@ -488,12 +488,12 @@ public class MainActivity extends Activity {
                     history.add(new ChatMessage(false, answer));
                     appendBubble("Pupii", answer, false);
                     saveHistory();
-                    status.setText("Connected · Ready.");
+                    status.setText(offlineRequest ? "Offline · Ready on this phone." : "Online · Connected and ready.");
                     sendButton.setEnabled(true);
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
-                    status.setText("Connection/chat failed: " + error.getMessage());
+                    status.setText((offlineRequest ? "Offline chat failed: " : "Online chat failed: ") + error.getMessage());
                     sendButton.setEnabled(true);
                 });
             }
