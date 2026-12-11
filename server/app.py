@@ -271,23 +271,28 @@ def _fit_local_messages(messages, llama, max_tokens):
 
 
 def _compact_local_messages(messages):
-    """Apply AI-Server's short-prompt strategy before token-aware context fitting."""
+    """Use AI-Server's two-message prompt shape for CPU-hosted GGUF inference."""
     prompt_limit = max(800, int(os.environ.get("PUPII_LOCAL_PROMPT_CHARS", "1800")))
-    compact = [dict(message) for message in messages if isinstance(message, dict)]
-    # Keep the latest ten conversational turns, as in AI-Server's recent-context policy.
-    system_messages = [message for message in compact if message.get("role") == "system"]
-    conversation = [message for message in compact if message.get("role") != "system"][-10:]
-    compact = system_messages[:1] + conversation
-    for message in compact:
-        message["content"] = str(message.get("content", ""))
-    # Bound the system instructions and the latest user message independently.
-    if compact and compact[0].get("role") == "system":
-        compact[0]["content"] = compact[0]["content"][:prompt_limit]
-    user_indices = [i for i, message in enumerate(compact) if message.get("role") == "user"]
-    if user_indices:
-        index = user_indices[-1]
-        compact[index]["content"] = compact[index]["content"][:1000]
-    return compact
+    valid = [dict(message) for message in messages if isinstance(message, dict)]
+    system = next((str(m.get("content", "")) for m in valid if m.get("role") == "system"), "")
+    user_messages = [m for m in valid if m.get("role") == "user"]
+    latest_user = str(user_messages[-1].get("content", "")) if user_messages else ""
+    # AI-Server sends one current user prompt rather than replaying every stored turn.
+    # Keep a small amount of immediate conversational context without bloating inference.
+    prior = [m for m in valid if m.get("role") in ("user", "assistant")][:-1][-2:]
+    context_lines = []
+    for item in prior:
+        content = str(item.get("content", "")).strip()
+        if content:
+            context_lines.append(("User" if item.get("role") == "user" else "Pupii") + ": " + content[:240])
+    user_prompt = ""
+    if context_lines:
+        user_prompt = "Recent conversation:\\n" + "\\n".join(context_lines) + "\\n\\n"
+    user_prompt += latest_user[:1000]
+    return [
+        {"role": "system", "content": system[:prompt_limit]},
+        {"role": "user", "content": user_prompt[:1800]},
+    ]
 
 
 def _local_reply(messages):
