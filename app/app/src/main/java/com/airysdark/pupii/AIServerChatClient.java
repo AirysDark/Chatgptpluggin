@@ -41,6 +41,9 @@ final class AIServerChatClient {
             throw new IllegalArgumentException("Message cannot be empty.");
         }
         if (cookies.get("AI_session") == null) initializeSession();
+        // Re-assert the required title before every message so the app consistently uses
+        // the same server-side chat name, even if the title was changed elsewhere.
+        ensureChatTitle();
         String submittedMessage = message.trim();
         if (pluginInstructions != null && !pluginInstructions.trim().isEmpty()) {
             // AI-Server's current /chat API accepts a user message rather than a system-role
@@ -113,18 +116,24 @@ final class AIServerChatClient {
                     + newChat.optString("error", "missing conversation_id"));
         }
 
-        // Give every app-created server conversation the same explicit title.
-        JSONObject renamed = post("/api/chats/rename", new JSONObject()
-                .put("conversation_id", conversationId)
-                .put("title", CHAT_TITLE));
-        if (!renamed.optBoolean("ok", true)) {
-            throw new IllegalStateException("The AI Server created a chat but could not name it "
-                    + CHAT_TITLE + ": " + renamed.optString("error", "rename failed"));
-        }
+        ensureChatTitle();
 
         // AI-Server /chat requires the active AI_chat cookie; /api/chats/new
         // returns the ID but does not set that cookie for native clients.
         cookies.put("AI_chat", conversationId);
+    }
+
+    private void ensureChatTitle() throws Exception {
+        if (conversationId == null || conversationId.trim().isEmpty()) {
+            throw new IllegalStateException("No active AI Server conversation is selected.");
+        }
+        JSONObject renamed = post("/api/chats/rename", new JSONObject()
+                .put("conversation_id", conversationId)
+                .put("title", CHAT_TITLE));
+        if (!renamed.optBoolean("ok", true)) {
+            throw new IllegalStateException("Could not set AI Server chat name to "
+                    + CHAT_TITLE + ": " + renamed.optString("error", "rename failed"));
+        }
     }
 
     private String resolveImageUrl(String path) {
