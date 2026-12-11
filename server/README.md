@@ -94,9 +94,12 @@ PythonAnywhere accounts may restrict outbound Internet access and/or the provide
 | `OPENAI_TIMEOUT_SECONDS` | Provider request timeout, capped at 270 seconds | `240` |
 | `PUPII_DATA_DIR` | Persistent writable directory for SQLite | `server/instance` |
 | `PUPII_LOCAL_CONTEXT_TOKENS` | Local model context size; conservative default for hosted CPU/RAM limits | `2048` |
-| `PUPII_LOCAL_MAX_TOKENS` | Maximum generated tokens per reply | `256` |
-| `PUPII_LOCAL_THREADS` | CPU threads used by local inference | `2` |
-| `PUPII_LOCAL_BATCH` | Prompt evaluation batch size | `128` |
+| `PUPII_LOCAL_MAX_TOKENS` | Maximum generated tokens per reply, using AI-Server’s concise default | `32` |
+| `PUPII_LOCAL_THREADS` | CPU threads used for token generation | `4` |
+| `PUPII_LOCAL_THREADS_BATCH` | CPU threads used for prompt/batch processing | value of `PUPII_LOCAL_THREADS` (`4`) |
+| `PUPII_LOCAL_BATCH` | Prompt evaluation batch size | `256` |
+| `PUPII_LOCAL_TEMPERATURE` | Local generation temperature | `0.75` |
+| `PUPII_LOCAL_PROMPT_CHARS` | Maximum system-prompt characters before context fitting | `1800` |
 | `PUPII_LOCAL_CHAT_FORMAT` | Optional llama-cpp chat format override when a model's GGUF metadata lacks a compatible template | unset |
 
 ## Data and security
