@@ -5,7 +5,7 @@ from pathlib import Path
 from flask import Flask, g, jsonify, make_response, request
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024  # plugin ZIP upload limit (compressed)
+app.config["MAX_CONTENT_LENGTH"] = 101 * 1024 * 1024  # allow up to 100 MB uploads plus multipart overhead
 APP_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("PUPII_DATA_DIR", str(APP_DIR / "instance"))).expanduser()
 DB_PATH = Path(os.environ.get("PUPII_DB_PATH", str(DATA_DIR / "pupii.sqlite3"))).expanduser()
