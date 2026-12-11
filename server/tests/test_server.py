@@ -49,6 +49,15 @@ class PupiiServerTests(unittest.TestCase):
         self.assertTrue(response.get_json()["conversation_id"])
         provider.assert_called_once()
 
+
+    def test_chat_returns_local_generation_diagnostic(self):
+        with patch("app._provider_reply", side_effect=RuntimeError(
+            "Local model generation failed: ValueError: test diagnostic"
+        )):
+            response = self.client.post("/api/pupii/chat", json={"message": "hello"})
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("ValueError: test diagnostic", response.get_json()["error"])
+
     def test_legacy_chat_alias_still_works(self):
         with patch("app._provider_reply", return_value="Hello from Pupii!") as provider:
             response = self.client.post("/chat", json={"message": "hello"})
