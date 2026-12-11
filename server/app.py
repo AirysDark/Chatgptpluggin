@@ -418,11 +418,32 @@ def _provider_reply(messages):
         app.logger.info("Remote provider request completed: model=%s elapsed_seconds=%.2f",
                         model, time.monotonic() - provider_started)
     except urllib.error.HTTPError as exc:
-        if exc.code in (401, 403):
-            raise RuntimeError("The configured AI provider rejected the API key or access.") from exc
+        # Preserve the provider's useful error category without logging or returning
+        # request headers, credentials, or the API key.
+        provider_message = ""
+        provider_type = ""
+        try:
+            error_body = json.loads(exc.read().decode("utf-8", errors="replace"))
+            detail = error_body.get("error", {}) if isinstance(error_body, dict) else {}
+            if isinstance(detail, dict):
+                provider_message = str(detail.get("message", "")).strip()[:240]
+                provider_type = str(detail.get("type") or detail.get("code") or "").strip()[:100]
+        except (ValueError, AttributeError, OSError):
+            pass
+        app.logger.warning(
+            "Remote provider HTTP error: model=%s status=%s error_type=%s message=%s",
+            model, exc.code, provider_type or "unknown", provider_message or "no provider detail",
+        )
+        if exc.code == 401:
+            raise RuntimeError("OpenAI rejected the API key (HTTP 401). Check that the key is valid, active, and copied without extra spaces.") from exc
+        if exc.code == 403:
+            suffix = (" Provider detail: " + provider_message) if provider_message else ""
+            raise RuntimeError("OpenAI denied access (HTTP 403). Check project permissions, model access, and organization policy." + suffix) from exc
         if exc.code == 429:
-            raise RuntimeError("The AI provider is rate-limiting requests. Wait a moment and try again.") from exc
-        raise RuntimeError("The AI provider returned HTTP " + str(exc.code) + ".") from exc
+            suffix = (" Provider detail: " + provider_message) if provider_message else ""
+            raise RuntimeError("OpenAI rate limit or quota error (HTTP 429)." + suffix) from exc
+        suffix = (" Provider detail: " + provider_message) if provider_message else ""
+        raise RuntimeError("The AI provider returned HTTP " + str(exc.code) + "." + suffix) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise RuntimeError("The AI provider could not be reached or timed out.") from exc
     try:
