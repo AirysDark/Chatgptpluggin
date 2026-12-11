@@ -3,7 +3,6 @@ package com.airysdark.pupii;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -12,7 +11,6 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.graphics.Typeface;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
@@ -50,7 +48,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
-    private static final int REQUEST_IMPORT_PLUGIN = 4102;
     private static final String AI_SERVER_URL = "https://ai-server.ddns.net";
     static final class ChatMessage {
         final boolean fromUser;
@@ -67,7 +64,6 @@ public class MainActivity extends Activity {
     private TextView status;
     private Button sendButton, imageModeButton;
     private String systemPrompt = "You are Pupii, a helpful and playful assistant. Be concise and honest.";
-    private String importedPluginInstructions = "";
     private AIServerChatClient aiServerClient;
     private boolean imageMode = false;
     private Bitmap latestBitmap;
@@ -75,13 +71,10 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("pupii_settings", MODE_PRIVATE);
-        importedPluginInstructions = prefs.getString("imported_plugin_instructions", "");
         loadPrompt();
         buildUi();
         loadHistory();
         renderHistory();
-        String loadedPlugin = prefs.getString("imported_plugin_name", "");
-        if (!loadedPlugin.isEmpty()) status.setText("Plugin active: " + loadedPlugin + ". Instructions are sent separately from your messages.");
         connectToServer();
         if (!prefs.getBoolean("bubble_first_open_prompted", false)) {
             root.post(this::askAboutBubbleOnFirstOpen);
@@ -131,10 +124,6 @@ public class MainActivity extends Activity {
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
-        Button pluginButton = new Button(this);
-        pluginButton.setText("🧩 Plugins");
-        pluginButton.setOnClickListener(v -> choosePluginPackage());
-        actions.addView(pluginButton, new LinearLayout.LayoutParams(0, -2, 1));
         Button bubbleButton = new Button(this);
         bubbleButton.setText("🐾 Bubble");
         bubbleButton.setOnClickListener(v -> enableBubble());
@@ -210,39 +199,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void choosePluginPackage() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("*/*");
-        startActivityForResult(intent, REQUEST_IMPORT_PLUGIN);
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_IMPORT_PLUGIN || resultCode != RESULT_OK || data == null
-                || data.getData() == null) return;
-        Uri uri = data.getData();
-        try {
-            PluginPackageManager.ImportedPlugin plugin = PluginPackageManager.importFromUri(this, uri);
-            importedPluginInstructions = plugin.instructions;
-            prefs.edit()
-                    .putString("imported_plugin_name", plugin.name)
-                    .putString("imported_plugin_version", plugin.version)
-                    .putString("imported_plugin_instructions", plugin.instructions)
-                    .apply();
-            aiServerClient = null;
-            String detail = plugin.skillCount == 0
-                    ? "Manifest imported; import a ZIP with SKILL.md files to load skills."
-                    : plugin.skillCount + " skill file(s) loaded.";
-            status.setText("Plugin loaded: " + plugin.name + " v" + plugin.version + ". " + detail);
-            Toast.makeText(this, "Loaded plugin: " + plugin.name, Toast.LENGTH_LONG).show();
-        } catch (Exception error) {
-            status.setText("Plugin import failed: " + error.getMessage());
-            Toast.makeText(this, "Could not import plugin package.", Toast.LENGTH_LONG).show();
-        }
-    }
-
     private void toggleImageMode() {
         new AlertDialog.Builder(this)
                 .setTitle("Image generation unavailable")
@@ -304,7 +260,7 @@ public class MainActivity extends Activity {
         executor.execute(() -> {
             try {
                 if (aiServerClient == null) aiServerClient = new AIServerChatClient(AI_SERVER_URL, "", "");
-                String answer = aiServerClient.reply(text, systemPrompt, importedPluginInstructions);
+                String answer = aiServerClient.reply(text, systemPrompt);
                 runOnUiThread(() -> {
                     history.add(new ChatMessage(false, answer));
                     appendBubble("Pupii", answer, false);
@@ -334,7 +290,7 @@ public class MainActivity extends Activity {
         executor.execute(() -> {
             try {
                 if (aiServerClient == null) aiServerClient = new AIServerChatClient(AI_SERVER_URL, "", "");
-                String answer = aiServerClient.reply("Please create an image for this prompt: " + prompt, systemPrompt, importedPluginInstructions);
+                String answer = aiServerClient.reply("Please create an image for this prompt: " + prompt, systemPrompt);
                 runOnUiThread(() -> {
                     history.add(new ChatMessage(false, answer));
                     appendBubble("Pupii", answer, false);
