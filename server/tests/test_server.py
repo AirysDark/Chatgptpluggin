@@ -133,7 +133,7 @@ class PupiiServerTests(unittest.TestCase):
                 self.calls = []
 
             def n_ctx(self):
-                return 512
+                return 400
 
             def tokenize(self, value, add_bos=False):
                 content = value.decode("utf-8")
