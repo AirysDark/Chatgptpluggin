@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -31,6 +32,10 @@ import org.json.JSONObject;
 
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -387,16 +392,80 @@ public class MainActivity extends Activity {
     }
 
     private void appendBubble(String who, String text, boolean user) {
-        TextView bubble = new TextView(this);
-        bubble.setText(who + "\n" + text);
-        bubble.setTextSize(15);
-        bubble.setTextColor(Color.rgb(38, 32, 45));
-        bubble.setPadding(dp(12), dp(9), dp(12), dp(9));
-        bubble.setBackgroundColor(user ? Color.rgb(225, 211, 255) : Color.WHITE);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, dp(4), 0, dp(4));
-        transcript.addView(bubble, lp);
+        // Render Markdown image links as actual inline images instead of leaving a URL to open.
+        Pattern imagePattern = Pattern.compile("!\\[([^\\]]*)\\]\\((https://[^\\s)]+)\\)");
+        Matcher matcher = imagePattern.matcher(text);
+        List<String[]> images = new ArrayList<>();
+        StringBuffer readable = new StringBuffer();
+        while (matcher.find()) {
+            images.add(new String[]{matcher.group(1), matcher.group(2)});
+            matcher.appendReplacement(readable, "");
+        }
+        matcher.appendTail(readable);
+        String displayText = readable.toString().trim();
+
+        if (!displayText.isEmpty()) {
+            TextView bubble = new TextView(this);
+            bubble.setText(who + "\n" + displayText);
+            bubble.setTextSize(15);
+            bubble.setTextColor(Color.rgb(38, 32, 45));
+            bubble.setPadding(dp(12), dp(9), dp(12), dp(9));
+            bubble.setBackgroundColor(user ? Color.rgb(225, 211, 255) : Color.WHITE);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.setMargins(0, dp(4), 0, dp(4));
+            transcript.addView(bubble, lp);
+        }
+        for (String[] image : images) appendRemoteImage(image[1], image[0]);
+        if (displayText.isEmpty() && images.isEmpty()) {
+            TextView bubble = new TextView(this);
+            bubble.setText(who);
+            bubble.setTextSize(15);
+            bubble.setPadding(dp(12), dp(9), dp(12), dp(9));
+            transcript.addView(bubble);
+        }
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private void appendRemoteImage(String imageUrl, String altText) {
+        if (imageUrl == null || !imageUrl.startsWith("https://")) return;
+        executor.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                URL url = new URL(imageUrl);
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(20000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestMethod("GET");
+                connection.setRequestProperty("Accept", "image/*");
+                int code = connection.getResponseCode();
+                if (code < 200 || code >= 300) throw new IllegalStateException("HTTP " + code);
+                Bitmap image;
+                try (InputStream in = connection.getInputStream()) {
+                    image = BitmapFactory.decodeStream(in);
+                }
+                if (image == null) throw new IllegalStateException("Response was not a supported image");
+                runOnUiThread(() -> {
+                    ImageView view = new ImageView(this);
+                    view.setImageBitmap(image);
+                    view.setAdjustViewBounds(true);
+                    view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    view.setContentDescription(altText == null || altText.isEmpty() ? "Pupii photo" : altText);
+                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+                    params.setMargins(dp(4), dp(4), dp(4), dp(4));
+                    transcript.addView(view, params);
+                    Button save = new Button(this);
+                    save.setText("Save photo to gallery");
+                    save.setOnClickListener(v -> saveImage(image));
+                    transcript.addView(save, new LinearLayout.LayoutParams(-2, -2));
+                    scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> status.setText("Couldn't display photo inline: " + error.getMessage()));
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
     }
 
     private void saveHistory() {
