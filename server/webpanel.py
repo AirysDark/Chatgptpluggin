@@ -33,6 +33,7 @@ def _connect():
     db = sqlite3.connect(str(DB_PATH), timeout=20)
     db.row_factory = sqlite3.Row
     db.execute("CREATE TABLE IF NOT EXISTS admin_users (username TEXT PRIMARY KEY, password_hash TEXT NOT NULL, must_change INTEGER NOT NULL DEFAULT 1)")
+    db.execute("CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, expires_at INTEGER NOT NULL)")
     db.execute("CREATE TABLE IF NOT EXISTS web_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     row = db.execute("SELECT username FROM admin_users LIMIT 1").fetchone()
     if row is None:
@@ -72,8 +73,11 @@ def _save(values):
 def _admin():
     token = request.cookies.get(COOKIE, "")
     if not token: return None
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
     db = _connect()
-    try: row = db.execute("SELECT username,must_change FROM admin_users WHERE username=?", (token.split(".",1)[0],)).fetchone()
+    try:
+        row = db.execute("SELECT u.username,u.must_change FROM admin_sessions s JOIN admin_users u ON u.username=s.username WHERE s.token_hash=? AND s.expires_at>?", (token_hash, int(time.time()))).fetchone()
+        if row is None: db.execute("DELETE FROM admin_sessions WHERE expires_at<=?", (int(time.time()),)); db.commit()
     finally: db.close()
     return row
 
@@ -98,10 +102,14 @@ def register_admin_panel(app):
         try: row = db.execute("SELECT username,password_hash,must_change FROM admin_users WHERE username=?", (username,)).fetchone()
         finally: db.close()
         if not row or not _check(password, row["password_hash"]): return _page("Incorrect username or password.", True), 401
+        token = secrets.token_urlsafe(32)
+        db = _connect()
+        try:
+            db.execute("INSERT INTO admin_sessions(token_hash,username,expires_at) VALUES(?,?,?)", (hashlib.sha256(token.encode()).hexdigest(), username, int(time.time())+12*60*60))
+            db.commit()
+        finally: db.close()
         response = make_response(redirect("/"))
-        response.set_cookie(COOKIE, username + "." + secrets.token_urlsafe(24), httponly=True, secure=request.is_secure or request.headers.get("X-Forwarded-Proto", "").lower()=="https", samesite="Strict", path="/")
-        # Session marker is opaque but bound to the server-side session map.
-        _save({"admin_session:"+username: response.headers.get("Set-Cookie", "")})
+        response.set_cookie(COOKIE, token, max_age=12*60*60, httponly=True, secure=request.is_secure or request.headers.get("X-Forwarded-Proto", "").lower()=="https", samesite="Strict", path="/")
         return response
     @app.post("/admin/change-password")
     def change_password():
@@ -117,6 +125,11 @@ def register_admin_panel(app):
         return _page("Password changed. Your settings are ready.")
     @app.post("/admin/logout")
     def admin_logout():
+        token = request.cookies.get(COOKIE, "")
+        if token:
+            db = _connect()
+            try: db.execute("DELETE FROM admin_sessions WHERE token_hash=?", (hashlib.sha256(token.encode()).hexdigest(),)); db.commit()
+            finally: db.close()
         response = make_response(redirect("/")); response.delete_cookie(COOKIE, path="/"); return response
     @app.post("/admin/settings")
     def admin_settings():
