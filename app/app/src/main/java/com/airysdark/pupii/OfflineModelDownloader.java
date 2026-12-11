@@ -26,6 +26,7 @@ final class OfflineModelDownloader {
             if (code < 200 || code >= 300) throw new IllegalStateException("Model download returned HTTP " + code + ".");
             long total = connection.getContentLengthLong();
             long downloaded = 0;
+            long lastReported = 0;
             byte[] buffer = new byte[256 * 1024];
             try (InputStream input = connection.getInputStream();
                  FileOutputStream output = new FileOutputStream(partial)) {
@@ -33,7 +34,10 @@ final class OfflineModelDownloader {
                 while ((read = input.read(buffer)) != -1) {
                     output.write(buffer, 0, read);
                     downloaded += read;
-                    if (listener != null) listener.onProgress(downloaded, total);
+                    if (listener != null && (downloaded - lastReported >= 4L * 1024 * 1024 || (total > 0 && downloaded >= total))) {
+                        listener.onProgress(downloaded, total);
+                        lastReported = downloaded;
+                    }
                 }
                 output.getFD().sync();
             }
