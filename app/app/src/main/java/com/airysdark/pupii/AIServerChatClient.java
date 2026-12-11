@@ -61,20 +61,11 @@ final class AIServerChatClient {
     }
 
     private void initializeSession() throws Exception {
-        // The app uses the server's shared Pupii chat without a per-user login.
+        // No account login is required by the app chat endpoint.
         request("GET", "/api/health", null);
-        JSONObject chatList = request("GET", "/api/chats", null);
-        JSONArray chats = chatList.optJSONArray("chats");
-        if (chats != null) {
-            for (int i = 0; i < chats.length(); i++) {
-                JSONObject candidate = chats.optJSONObject(i);
-                if (candidate != null && "pupii".equalsIgnoreCase(candidate.optString("title", "").trim())) {
-                    conversationId = candidate.optString("conversation_id", "");
-                    if (!conversationId.isEmpty()) break;
-                }
-            }
-        }
-        if (!conversationId.isEmpty()) cookies.put("AI_chat", conversationId);
+        conversationId = "";
+        cookies.remove("AI_session");
+        cookies.remove("AI_chat");
     }
 
     private String resolveImageUrl(String path) {
