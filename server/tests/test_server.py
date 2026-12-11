@@ -38,9 +38,14 @@ class PupiiServerTests(unittest.TestCase):
         response = self.client.post("/api/auth/login", json={"email": "wrong", "password": "wrong"})
         self.assertEqual(response.status_code, 401)
 
-    def test_chat_requires_login(self):
-        response = self.client.post("/chat", json={"message": "hello"})
-        self.assertEqual(response.status_code, 401)
+    def test_chat_does_not_require_login(self):
+        # The Android app talks directly to /chat without app credentials.
+        # Mock inference so this test never calls a real provider.
+        with patch("app._provider_reply", return_value="Hello from Pupii!") as provider:
+            response = self.client.post("/chat", json={"message": "hello"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["reply"], "Hello from Pupii!")
+        provider.assert_called_once()
 
     def test_chat_returns_provider_reply(self):
         self.login()
