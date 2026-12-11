@@ -125,6 +125,37 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(fitted, messages)
         self.assertEqual(llama.calls, ["Stable system instructions", "A short user message"])
 
+    def test_truncation_reuses_tokens_from_context_budget_check(self):
+        from app import _fit_local_messages, _LOCAL_SYSTEM_TOKEN_CACHE
+
+        class CountingLlama:
+            def __init__(self):
+                self.calls = []
+
+            def n_ctx(self):
+                return 400
+
+            def tokenize(self, value, add_bos=False):
+                content = value.decode("utf-8")
+                self.calls.append(content)
+                return list(value)
+
+            def detokenize(self, tokens):
+                return bytes(tokens)
+
+        llama = CountingLlama()
+        _LOCAL_SYSTEM_TOKEN_CACHE.update(instance=None, content=None, tokens=None)
+        long_system = "S" * 300
+        messages = [
+            {"role": "system", "content": long_system},
+            {"role": "user", "content": "short question"},
+        ]
+        fitted = _fit_local_messages(messages, llama, 64)
+
+        self.assertEqual(fitted[0]["role"], "system")
+        self.assertLess(len(fitted[0]["content"]), len(long_system))
+        self.assertEqual(llama.calls.count(long_system), 1)
+
     def test_system_prompt_tokenization_is_reused_across_turns(self):
         from app import _fit_local_messages, _LOCAL_SYSTEM_TOKEN_CACHE
 
