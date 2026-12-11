@@ -23,7 +23,7 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions uploads 
 
 ## Chat setup
 
-The default chat backend is the Pupii AI Server at `https://ai-server.ddns.net/`. The Android app sends chat messages to the server's `/chat` endpoint and displays the returned reply. **The app does not download, install, or run Llama or any GGUF model.** Model inference happens on the configured server; provider/model configuration and any provider API key stay server-side. App chat does not require a user email or password. The client checks `/api/health` during initialization, then sends messages to `/chat` and reuses the returned conversation ID. Existing-photo paths returned by the server can be shown inline with a direct-link fallback.
+The default chat backend is the Pupii AI Server at `https://ai-server.ddns.net/`; the app selects this backend automatically on a fresh install. The client checks `/api/health`, then sends messages to `/api/pupii/chat` and reuses the returned conversation ID. This dedicated endpoint does not require an app email, password, or login cookie. **The app does not download, install, or run Llama or any GGUF model.** Model inference happens on the configured server; provider/model configuration and any provider API key stay server-side. Existing-photo paths returned by the server can be shown inline with a direct-link fallback. The server's private PythonAnywhere WSGI configuration must set `PUPII_APP_USER_ID` and `PUPII_APP_AI_ID` to the intended existing account and Pupii AI profile IDs; see the [AI Server deployment instructions](https://github.com/AirysDark/AI-Server#native-pupii-android-app-no-login).
 
 The optional **OpenAI-compatible API** backend remains available in Settings for providers that implement `/v1/chat/completions`. Its API key is also held in memory only. This is separate from a ChatGPT subscription.
 
@@ -35,7 +35,7 @@ Tap **🧩 Plugins** in the app and choose a plugin file from Android's document
 
 - **Recommended:** import a ZIP bundle containing `plugin.json` at the root and Agent Skill files such as `skills/pupii-persona/SKILL.md`. The importer reads the manifest and up to 20 skill files (2 MB maximum).
 - A standalone `plugin.json` can be imported for its name and description, but it does not contain the skill instructions.
-- Imported plugin instructions are saved locally and included with chat requests. With the AI Server backend, the app passes them as additional message context because the existing `/chat` endpoint does not accept a system-role message. With the OpenAI-compatible backend, they are appended to the system prompt.
+- Imported plugin instructions are saved locally and included with chat requests. With the AI Server backend, the app passes them as additional message context because the app endpoint accepts user-message context rather than a system-role message. With the OpenAI-compatible backend, they are appended to the system prompt.
 - The importer treats plugin content as text instructions and never executes code from the package. Imported skills can guide the model, but they do not automatically grant tools, credentials, or access to ChatGPT's private runtime.
 - **Legacy ChatGPT plugins that declare OpenAPI actions are not yet executed by this importer.** Those need a separate, permissioned API-tool runtime and compatible API specifications. Importing a manifest alone cannot make its remote actions work.
 
