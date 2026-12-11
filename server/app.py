@@ -224,7 +224,8 @@ def _local_reply(messages):
         )
         answer = result["choices"][0]["message"]["content"]
     except Exception as exc:
-        raise RuntimeError("The local model failed while generating a reply.") from exc
+        app.logger.exception("Local model generation failed for %s (%s: %s)", candidate.name, type(exc).__name__, exc)
+        raise RuntimeError("The local model failed while generating a reply. Check the PythonAnywhere error log for the underlying model error.") from exc
     if isinstance(answer, list):
         answer = "\\n".join(str(block.get("text", "")) for block in answer if isinstance(block, dict))
     answer = str(answer or "").strip()
