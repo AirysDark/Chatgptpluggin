@@ -23,7 +23,7 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions uploads 
 
 ## Chat setup
 
-The default chat backend is the Pupii AI Server at `https://ai-server.ddns.net/`. The app defaults to the Pupii AI Server at `https://ai-server.ddns.net/` and pre-fills Pupii's account email. On first setup, enter the account password in **Settings** and leave **Remember password securely on this device** enabled to enable automatic login on later launches. The password is encrypted with AES-GCM using a key held by Android Keystore; it is not hardcoded into the APK or stored as plaintext. Uncheck the option to remove the saved password. The Android client logs in through the server's existing session API, selects a configured AI profile, creates a conversation, and sends messages to `POST /chat`. Session cookies remain in memory only. The app uses the server's reply and any returned existing-photo path, showing photos inline with a direct-link fallback.
+The default chat backend is the Pupii AI Server at `https://ai-server.ddns.net/`. The Android app sends chat messages to the server's `/chat` endpoint and displays the returned reply. **The app does not download, install, or run Llama or any GGUF model.** Model inference happens on the configured server; provider/model configuration and any provider API key stay server-side. App chat does not require a user email or password. The client checks `/api/health` during initialization, then sends messages to `/chat` and reuses the returned conversation ID. Existing-photo paths returned by the server can be shown inline with a direct-link fallback.
 
 The optional **OpenAI-compatible API** backend remains available in Settings for providers that implement `/v1/chat/completions`. Its API key is also held in memory only. This is separate from a ChatGPT subscription.
 
@@ -54,7 +54,7 @@ Pupii treats requests such as "make her naked", "without clothes", "topless", or
 ## Privacy and limitations
 
 - Chat history and endpoint/model preferences are stored in app-private preferences. **Clear** removes saved chat history.
-- The AI Server password is optionally stored encrypted on-device using Android Keystore; API keys are not saved and must be entered again after restarting the app.
+- Chat server credentials are not required by the AI Server chat flow. API keys for the optional OpenAI-compatible backend are held in memory only and must be entered again after restarting the app.
 - The floating overlay is optional and starts only after the user grants Android's overlay permission.
 - Generated images are shown inline for the current session; the saved conversation retains text descriptions, not the image binary.
 - The app is an early MVP. The debug APK is not a production-signed release.
