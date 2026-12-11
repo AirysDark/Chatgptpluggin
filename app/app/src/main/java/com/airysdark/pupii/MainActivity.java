@@ -8,6 +8,9 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
@@ -472,7 +475,10 @@ public class MainActivity extends Activity {
 
         if (!displayText.isEmpty()) {
             TextView bubble = new TextView(this);
-            bubble.setText(who + "\n" + displayText);
+            SpannableString styledMessage = new SpannableString(who + "\n" + displayText);
+            styledMessage.setSpan(new ForegroundColorSpan(Color.rgb(255, 130, 178)), 0, who.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            styledMessage.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, who.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            bubble.setText(styledMessage);
             bubble.setTextSize(15);
             bubble.setTextColor(Color.rgb(238, 238, 238));
             bubble.setAutoLinkMask(Linkify.WEB_URLS);
