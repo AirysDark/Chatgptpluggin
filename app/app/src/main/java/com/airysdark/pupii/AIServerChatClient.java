@@ -44,8 +44,8 @@ final class AIServerChatClient {
             // AI-Server's current /chat API accepts a user message rather than a system-role
             // message. Include imported skill guidance as explicit context without changing
             // the server implementation; the server still decides which tools are available.
-            submittedMessage = "Apply these imported plugin instructions where relevant. Do not claim tools or capabilities that are not available.\\n\\n"
-                    + pluginInstructions.trim() + "\\n\\nUser message:\\n" + submittedMessage;
+            submittedMessage = "Apply these imported plugin instructions where relevant. Do not claim tools or capabilities that are not available.\n\n"
+                    + pluginInstructions.trim() + "\n\nUser message:\n" + submittedMessage;
         }
         JSONObject result = post("/chat", new JSONObject()
                 .put("message", submittedMessage)
