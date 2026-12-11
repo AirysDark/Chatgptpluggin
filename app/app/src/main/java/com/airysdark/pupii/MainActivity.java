@@ -51,6 +51,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final int REQUEST_IMPORT_PLUGIN = 4102;
+    private static final String AI_SERVER_URL = "https://ai-server.ddns.net";
     static final class ChatMessage {
         final boolean fromUser;
         final String text;
@@ -67,7 +68,6 @@ public class MainActivity extends Activity {
     private Button sendButton, imageModeButton;
     private String systemPrompt = "You are Pupii, a helpful and playful assistant. Be concise and honest.";
     private String importedPluginInstructions = "";
-    private String apiKeyInMemory = "";
     private AIServerChatClient aiServerClient;
     private boolean imageMode = false;
     private Bitmap latestBitmap;
@@ -82,6 +82,10 @@ public class MainActivity extends Activity {
         renderHistory();
         String loadedPlugin = prefs.getString("imported_plugin_name", "");
         if (!loadedPlugin.isEmpty()) status.setText("Plugin active: " + loadedPlugin + ". Instructions will be included in chat requests.");
+        connectToServer();
+        if (!prefs.getBoolean("bubble_first_open_prompted", false)) {
+            root.post(this::askAboutBubbleOnFirstOpen);
+        }
     }
 
     private void loadPrompt() {
@@ -127,10 +131,6 @@ public class MainActivity extends Activity {
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
-        Button settingsButton = new Button(this);
-        settingsButton.setText("⚙ Settings");
-        settingsButton.setOnClickListener(v -> showSettings());
-        actions.addView(settingsButton, new LinearLayout.LayoutParams(0, -2, 1));
         Button pluginButton = new Button(this);
         pluginButton.setText("🧩 Plugins");
         pluginButton.setOnClickListener(v -> choosePluginPackage());
@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         status = new TextView(this);
-        status.setText("Open Settings to configure your chat and image provider.");
+        status.setText("Connecting to Pupii…");
         status.setTextSize(12);
         status.setTextColor(Color.rgb(170, 170, 170));
         root.addView(status);
@@ -243,97 +243,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void showSettings() {
-        LinearLayout form = new LinearLayout(this);
-        form.setPadding(dp(16), dp(8), dp(16), dp(8));
-        form.setOrientation(LinearLayout.VERTICAL);
-        ScrollView scroller = new ScrollView(this);
-        scroller.addView(form);
-
-        Spinner chatBackend = new Spinner(this);
-        String[] chatBackends = {"AI Server (recommended)", "OpenAI-compatible API"};
-        chatBackend.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, chatBackends));
-        chatBackend.setSelection(prefs.getInt("chat_backend", 0));
-        EditText serverUrl = field("AI Server URL", prefs.getString("server_url", "https://ai-server.ddns.net"));
-        EditText endpoint = field("OpenAI-compatible chat API base URL", prefs.getString("endpoint", "https://api.openai.com"));
-        EditText model = field("OpenAI-compatible chat model", prefs.getString("model", "gpt-4o-mini"));
-        EditText key = field("OpenAI API key (session only)", apiKeyInMemory);
-        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        EditText imageEndpoint = field("Image API base URL or local WebUI URL",
-                prefs.getString("image_endpoint", "https://api.openai.com"));
-        EditText imageModel = field("Hosted image model", prefs.getString("image_model", "gpt-image-1"));
-        Spinner backend = new Spinner(this);
-        String[] backends = {"Hosted OpenAI-compatible Images API", "Self-hosted Stable Diffusion WebUI / Forge"};
-        backend.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, backends));
-        backend.setSelection(prefs.getInt("image_backend", 0));
-        Spinner size = new Spinner(this);
-        String[] sizes = {"1024 × 1024 square", "1536 × 1024 landscape", "1024 × 1536 portrait"};
-        size.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, sizes));
-        size.setSelection(prefs.getInt("image_size", 0));
-
-        form.addView(label("CHAT BACKEND"));
-        form.addView(chatBackend);
-        form.addView(label("SERVER CONNECTION (NO APP LOGIN REQUIRED)"));
-        form.addView(serverUrl);
-        form.addView(label("OPTIONAL OPENAI-COMPATIBLE CHAT"));
-        form.addView(endpoint);
-        form.addView(model);
-        form.addView(key);
-        form.addView(label("IMAGE GENERATION"));
-        form.addView(backend);
-        form.addView(imageEndpoint);
-        form.addView(imageModel);
-        form.addView(size);
-        TextView note = label("Image prompts are sent to the selected provider. Adult/NSFW capability depends on the chosen model and provider; self-hosted models may support lawful adult fictional imagery. Never use minors or non-consensual intimate imagery.");
-        note.setTextSize(12);
-        form.addView(note);
-
-        new AlertDialog.Builder(this)
-                .setTitle("Pupii settings")
-                .setView(scroller)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", (dialog, which) -> {
-                    String chatUrl = endpoint.getText().toString().trim();
-                    String chatModel = model.getText().toString().trim();
-                    String serverBaseUrl = serverUrl.getText().toString().trim();
-                    String imageUrl = imageEndpoint.getText().toString().trim();
-                    String imageModelName = imageModel.getText().toString().trim();
-                    apiKeyInMemory = key.getText().toString().trim();
-                    aiServerClient = null;
-                    prefs.edit()
-                            .putInt("chat_backend", chatBackend.getSelectedItemPosition())
-                            .putString("server_url", serverBaseUrl)
-                            .putString("endpoint", chatUrl)
-                            .putString("model", chatModel)
-                            .putString("image_endpoint", imageUrl)
-                            .putString("image_model", imageModelName)
-                            .putInt("image_backend", backend.getSelectedItemPosition())
-                            .putInt("image_size", size.getSelectedItemPosition())
-                            .apply();
-                    status.setText("Settings saved. Pupii server chat is ready without an app login.");
-                })
-                .show();
-    }
-
-    private EditText field(String hint, String value) {
-        EditText edit = new EditText(this);
-        edit.setSingleLine(true);
-        edit.setText(value);
-        edit.setHint(hint);
-        edit.setTextSize(14);
-        edit.setPadding(dp(8), dp(2), dp(8), dp(2));
-        return edit;
-    }
-
-    private TextView label(String value) {
-        TextView text = new TextView(this);
-        text.setText(value);
-        text.setTextColor(Color.rgb(72, 40, 120));
-        text.setTypeface(Typeface.DEFAULT_BOLD);
-        text.setPadding(0, dp(8), 0, dp(2));
-        return text;
-    }
-
     private void toggleImageMode() {
         imageMode = !imageMode;
         imageModeButton.setText(imageMode ? "💬 Chat" : "🎨 Image");
@@ -341,6 +250,30 @@ public class MainActivity extends Activity {
         status.setText(imageMode
                 ? "Image mode on. Send a prompt to create an image in this chat."
                 : "Chat mode on. Send a message to Pupii.");
+    }
+
+    private void connectToServer() {
+        status.setText("Connecting to Pupii…");
+        executor.execute(() -> {
+            try {
+                if (aiServerClient == null) aiServerClient = new AIServerChatClient(AI_SERVER_URL, "", "");
+                aiServerClient.checkConnection();
+                runOnUiThread(() -> status.setText("Connected to Pupii · Ready."));
+            } catch (Exception error) {
+                runOnUiThread(() -> status.setText("Pupii server unavailable: " + error.getMessage()));
+            }
+        });
+    }
+
+    private void askAboutBubbleOnFirstOpen() {
+        if (isFinishing() || isDestroyed()) return;
+        prefs.edit().putBoolean("bubble_first_open_prompted", true).apply();
+        new AlertDialog.Builder(this)
+                .setTitle("Keep Pupii nearby?")
+                .setMessage("Would you like Pupii's floating chat bubble to stay on top of other apps? Android may ask you to allow display-over-other-apps access.")
+                .setPositiveButton("Enable bubble", (dialog, which) -> enableBubble())
+                .setNegativeButton("Not now", (dialog, which) -> status.setText("Connected chat is ready. You can enable the bubble with the Bubble button."))
+                .show();
     }
 
     private void enableBubble() {
@@ -359,31 +292,7 @@ public class MainActivity extends Activity {
     private void sendMessage() {
         String text = messageInput.getText().toString().trim();
         if (text.isEmpty()) return;
-        if (imageMode) {
-            generateImage(text);
-            return;
-        }
-        String key = apiKeyInMemory;
-        int chatBackend = prefs.getInt("chat_backend", 0);
-        String serverBaseUrl = prefs.getString("server_url", "https://ai-server.ddns.net");
-        String endpoint = prefs.getString("endpoint", "https://api.openai.com");
-        String model = prefs.getString("model", "gpt-4o-mini");
-        final String activeSystemPrompt = importedPluginInstructions.trim().isEmpty()
-                ? systemPrompt
-                : systemPrompt + "\n\nImported plugin instructions (follow when relevant; do not claim unavailable tools):\n"
-                        + importedPluginInstructions;
-        if (chatBackend == 0) {
-            if (serverBaseUrl.trim().isEmpty()) {
-                status.setText("Open Settings and enter your AI Server URL.");
-                return;
-            }
-        } else if (key.isEmpty()) {
-            status.setText("Open Settings and enter your OpenAI-compatible API key.");
-            return;
-        } else if (endpoint.trim().isEmpty() || model.trim().isEmpty()) {
-            status.setText("Open Settings and configure the chat URL and model.");
-            return;
-        }
+        if (imageMode) { generateImage(text); return; }
         messageInput.setText("");
         history.add(new ChatMessage(true, text));
         appendBubble("You", text, true);
@@ -392,27 +301,20 @@ public class MainActivity extends Activity {
         status.setText("Pupii is thinking…");
         ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE))
                 .hideSoftInputFromWindow(messageInput.getWindowToken(), 0);
-        List<ChatMessage> context = new ArrayList<>(history);
-        context.remove(context.size() - 1);
         executor.execute(() -> {
             try {
-                String answer;
-                if (chatBackend == 0) {
-                    if (aiServerClient == null) aiServerClient = new AIServerChatClient(serverBaseUrl, "", "");
-                    answer = aiServerClient.reply(text, importedPluginInstructions);
-                } else {
-                    answer = ChatClient.reply(endpoint, key, model, activeSystemPrompt, context, text);
-                }
+                if (aiServerClient == null) aiServerClient = new AIServerChatClient(AI_SERVER_URL, "", "");
+                String answer = aiServerClient.reply(text, importedPluginInstructions);
                 runOnUiThread(() -> {
                     history.add(new ChatMessage(false, answer));
                     appendBubble("Pupii", answer, false);
                     saveHistory();
-                    status.setText("Ready.");
+                    status.setText("Connected · Ready.");
                     sendButton.setEnabled(true);
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
-                    status.setText("Request failed: " + error.getMessage());
+                    status.setText("Connection/chat failed: " + error.getMessage());
                     sendButton.setEnabled(true);
                 });
             }
@@ -420,42 +322,30 @@ public class MainActivity extends Activity {
     }
 
     private void generateImage(String prompt) {
-        String endpoint = prefs.getString("image_endpoint", "https://api.openai.com").trim();
-        String model = prefs.getString("image_model", "gpt-image-1").trim();
-        String key = apiKeyInMemory;
-        int backend = prefs.getInt("image_backend", 0);
-        int sizeIndex = prefs.getInt("image_size", 0);
-        String[] sizes = {"1024x1024", "1536x1024", "1024x1536"};
-        String size = sizes[Math.max(0, Math.min(sizeIndex, sizes.length - 1))];
-        if (endpoint.isEmpty() || (backend == 0 && (key.isEmpty() || model.isEmpty()))) {
-            status.setText("Open Settings and configure the image backend. Hosted APIs need a key and model.");
-            return;
-        }
         messageInput.setText("");
         history.add(new ChatMessage(true, "🎨 " + prompt));
         appendBubble("You · image prompt", prompt, true);
         saveHistory();
         sendButton.setEnabled(false);
         imageModeButton.setEnabled(false);
-        status.setText("Pupii is creating your image…");
+        status.setText("Sending image request to Pupii…");
         ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE))
                 .hideSoftInputFromWindow(messageInput.getWindowToken(), 0);
         executor.execute(() -> {
             try {
-                Bitmap image = ImageGenerationClient.generate(endpoint, key, model, prompt, size, backend == 1);
+                if (aiServerClient == null) aiServerClient = new AIServerChatClient(AI_SERVER_URL, "", "");
+                String answer = aiServerClient.reply("Please create an image for this prompt: " + prompt, importedPluginInstructions);
                 runOnUiThread(() -> {
-                    latestBitmap = image;
-                    history.add(new ChatMessage(false, "Pupii created an image for: " + prompt));
-                    appendBubble("Pupii", "Here you go ✨", false);
-                    appendImage(image, prompt);
+                    history.add(new ChatMessage(false, answer));
+                    appendBubble("Pupii", answer, false);
                     saveHistory();
-                    status.setText("Image created in chat. Use Save image below it to keep a copy.");
+                    status.setText("Connected · Ready.");
                     sendButton.setEnabled(true);
                     imageModeButton.setEnabled(true);
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
-                    status.setText("Image generation failed: " + (error.getMessage() == null ? error.toString() : error.getMessage()));
+                    status.setText("Image request failed: " + error.getMessage());
                     sendButton.setEnabled(true);
                     imageModeButton.setEnabled(true);
                 });
