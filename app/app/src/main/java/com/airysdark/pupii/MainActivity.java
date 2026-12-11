@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
         root.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Your chat companion — images are created right here.");
+        subtitle.setText("Your chat companion — connected to your Pupii server.");
         subtitle.setTextSize(12);
         subtitle.setTextColor(Color.rgb(170, 170, 170));
         root.addView(subtitle);
@@ -244,12 +244,12 @@ public class MainActivity extends Activity {
     }
 
     private void toggleImageMode() {
-        imageMode = !imageMode;
-        imageModeButton.setText(imageMode ? "💬 Chat" : "🎨 Image");
-        messageInput.setHint(imageMode ? "Describe the image Pupii should create…" : "Message Pupii…");
-        status.setText(imageMode
-                ? "Image mode on. Send a prompt to create an image in this chat."
-                : "Chat mode on. Send a message to Pupii.");
+        new AlertDialog.Builder(this)
+                .setTitle("Image generation unavailable")
+                .setMessage("The connected Pupii server currently supports text chat only. Image prompts cannot create an image until an image-generation provider is added to the server.")
+                .setPositiveButton("OK", (dialog, which) -> { })
+                .show();
+        status.setText("Connected server supports text chat; image generation is not configured.");
     }
 
     private void connectToServer() {
@@ -292,7 +292,7 @@ public class MainActivity extends Activity {
     private void sendMessage() {
         String text = messageInput.getText().toString().trim();
         if (text.isEmpty()) return;
-        if (imageMode) { generateImage(text); return; }
+        if (imageMode) { toggleImageMode(); return; }
         messageInput.setText("");
         history.add(new ChatMessage(true, text));
         appendBubble("You", text, true);
