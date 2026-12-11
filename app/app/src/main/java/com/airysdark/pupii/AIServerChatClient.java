@@ -30,16 +30,13 @@ final class AIServerChatClient {
         if (!(this.baseUrl.startsWith("https://") || this.baseUrl.startsWith("http://"))) {
             throw new IllegalArgumentException("AI Server URL must start with https:// or http://.");
         }
-        if (this.email.isEmpty() || this.password.isEmpty()) {
-            throw new IllegalArgumentException("Enter your AI Server account email and password in Settings.");
-        }
     }
 
     synchronized String reply(String message, String pluginInstructions) throws Exception {
         if (message == null || message.trim().isEmpty()) {
             throw new IllegalArgumentException("Message cannot be empty.");
         }
-        if (cookies.get("AI_session") == null) initializeSession();
+        if (conversationId == null) initializeSession();
         String submittedMessage = message.trim();
         if (pluginInstructions != null && !pluginInstructions.trim().isEmpty()) {
             // AI-Server's current /chat API accepts a user message rather than a system-role
@@ -64,79 +61,20 @@ final class AIServerChatClient {
     }
 
     private void initializeSession() throws Exception {
+        // The app uses the server's shared Pupii chat without a per-user login.
         request("GET", "/api/health", null);
-        JSONObject login = post("/api/auth/login", new JSONObject()
-                .put("email", email)
-                .put("password", password));
-        if (login.optBoolean("ok", true) == false) {
-            throw new IllegalStateException(login.optString("error", "AI Server login failed."));
-        }
-
-        JSONArray ais = login.optJSONArray("ais");
-        if (ais == null || ais.length() == 0) {
-            JSONObject me = request("GET", "/api/auth/me", null);
-            ais = me.optJSONArray("ais");
-        }
-        if (ais == null || ais.length() == 0) {
-            throw new IllegalStateException("Login succeeded, but this account has no AI profiles.");
-        }
-
-        JSONObject selected = null;
-        for (int i = 0; i < ais.length(); i++) {
-            JSONObject candidate = ais.optJSONObject(i);
-            if (candidate != null && candidate.optBoolean("active", false)
-                    && candidate.optBoolean("setup_complete", false)) {
-                selected = candidate;
-                break;
-            }
-        }
-        if (selected == null) {
-            for (int i = 0; i < ais.length(); i++) {
-                JSONObject candidate = ais.optJSONObject(i);
-                if (candidate != null && candidate.optBoolean("setup_complete", false)) {
-                    selected = candidate;
-                    break;
-                }
-            }
-        }
-        if (selected == null) selected = ais.optJSONObject(0);
-        if (selected == null || selected.optString("ai_id", "").isEmpty()) {
-            throw new IllegalStateException("The AI Server did not return a usable AI profile.");
-        }
-
-        post("/api/ai/select", new JSONObject().put("ai_id", selected.getString("ai_id")));
-        // Reuse the existing Pupii chat when available; otherwise reuse the most recently
-        // updated existing conversation. Never create or rename chats from the Android app.
         JSONObject chatList = request("GET", "/api/chats", null);
         JSONArray chats = chatList.optJSONArray("chats");
-        JSONObject selectedChat = null;
         if (chats != null) {
-            // Prefer the existing chat named "pupii", case-insensitively.
             for (int i = 0; i < chats.length(); i++) {
                 JSONObject candidate = chats.optJSONObject(i);
-                if (candidate != null
-                        && "pupii".equalsIgnoreCase(candidate.optString("title", "").trim())
-                        && !candidate.optString("conversation_id", "").isEmpty()) {
-                    selectedChat = candidate;
-                    break;
+                if (candidate != null && "pupii".equalsIgnoreCase(candidate.optString("title", "").trim())) {
+                    conversationId = candidate.optString("conversation_id", "");
+                    if (!conversationId.isEmpty()) break;
                 }
             }
         }
-        if (selectedChat == null) {
-            throw new IllegalStateException(
-                    "No existing AI Server chat was found. Open or create a chat on AI Server first; the app will reuse it.");
-        }
-
-        conversationId = selectedChat.optString("conversation_id", "");
-        JSONObject openedChat = post("/api/chats/open",
-                new JSONObject().put("conversation_id", conversationId));
-        if (!openedChat.optBoolean("ok", true)) {
-            throw new IllegalStateException("Could not open the existing AI Server chat: "
-                    + openedChat.optString("error", "open failed"));
-        }
-
-        // Native clients must explicitly send the selected chat cookie on /chat requests.
-        cookies.put("AI_chat", conversationId);
+        if (!conversationId.isEmpty()) cookies.put("AI_chat", conversationId);
     }
 
     private String resolveImageUrl(String path) {
