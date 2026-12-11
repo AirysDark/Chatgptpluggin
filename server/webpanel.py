@@ -14,6 +14,7 @@ ERROR_LOG_PATH = Path(os.environ.get("PUPII_ERROR_LOG", str(DATA_DIR / "pupii-er
 COOKIE = "PUPII_admin"
 MODULES = {
     "ai_server": {"label":"AI-Server (uses its saved model settings)", "base_url":"https://ai-server.ddns.net", "model":"", "hint":"Forwards chat to your existing AI-Server. Its saved provider, local model, personality, memory and conversation settings are used; this PythonAnywhere app does not load GGUF files."},
+    "huggingface": {"label":"Hugging Face Inference API", "base_url":"https://router.huggingface.co/v1", "model":"Qwen/Qwen2.5-0.5B-Instruct", "hint":"Uses Hugging Face Inference Providers through the OpenAI-compatible chat completions API. Requires a Hugging Face access token with permission to call Inference Providers."},
     "openai": {"label":"OpenAI API", "base_url":"https://api.openai.com/v1", "model":"gpt-4o-mini", "hint":"Hosted OpenAI-compatible API; requires an API key."},
     "ollama": {"label":"Ollama (server-local) ", "base_url":"http://127.0.0.1:11434/v1", "model":"llama3.2", "hint":"Works only if Ollama is running on the same host as this server."},
     "lmstudio": {"label":"LM Studio (server-local)", "base_url":"http://127.0.0.1:1234/v1", "model":"local-model", "hint":"Works only if LM Studio is running on the same host as this server."},
@@ -69,7 +70,7 @@ def _settings():
     if module == "local":
         module = "ai_server"
     default_module = MODULES.get(module, MODULES["ai_server"])
-    return {"module":module,"base_url":values.get("base_url",default_module["base_url"]),"model":values.get("model",default_module["model"]),"api_key":values.get("api_key",os.environ.get("OPENAI_API_KEY","")),"system_prompt":values.get("system_prompt",os.environ.get("PUPII_SYSTEM_PROMPT","You are Pupii, a playful, affectionate, cheeky, and helpful assistant. Be warm, practical, honest about limitations, and concise by default.")),"plugin_name":values.get("plugin_name",""),"plugin_instructions":values.get("plugin_instructions","")}
+    return {"module":module,"base_url":values.get("base_url",default_module["base_url"]),"model":values.get("model",default_module["model"]),"api_key":values.get("api_key",os.environ.get("HF_TOKEN",os.environ.get("OPENAI_API_KEY",""))),"system_prompt":values.get("system_prompt",os.environ.get("PUPII_SYSTEM_PROMPT","You are Pupii, a playful, affectionate, cheeky, and helpful assistant. Be warm, practical, honest about limitations, and concise by default.")),"plugin_name":values.get("plugin_name",""),"plugin_instructions":values.get("plugin_instructions","")}
 
 def list_local_models():
     """List candidate model files in the existing server/module directory."""
