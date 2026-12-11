@@ -6,10 +6,13 @@ from functools import wraps
 from flask import request, jsonify, redirect, render_template_string, make_response, session, url_for
 
 APP_DIR = Path(__file__).resolve().parent
+MODULE_DIR = (APP_DIR / 'module').resolve()
+LOCAL_MODEL_EXTENSIONS = {'.gguf', '.bin', '.model', '.safetensors'}
 DATA_DIR = Path(os.environ.get("PUPII_DATA_DIR", str(APP_DIR / "instance"))).expanduser()
 DB_PATH = Path(os.environ.get("PUPII_DB_PATH", str(DATA_DIR / "pupii.sqlite3"))).expanduser()
 COOKIE = "PUPII_admin"
 MODULES = {
+    "local": {"label":"Local (server/module folder)", "base_url":"", "model":"", "hint":"Scans server/module for model files. GGUF files can run with the optional llama-cpp-python runtime; other formats are listed but not currently runnable."},
     "openai": {"label":"OpenAI API", "base_url":"https://api.openai.com/v1", "model":"gpt-4o-mini", "hint":"Hosted OpenAI-compatible API; requires an API key."},
     "ollama": {"label":"Ollama (server-local) ", "base_url":"http://127.0.0.1:11434/v1", "model":"llama3.2", "hint":"Works only if Ollama is running on the same host as this server."},
     "lmstudio": {"label":"LM Studio (server-local)", "base_url":"http://127.0.0.1:1234/v1", "model":"local-model", "hint":"Works only if LM Studio is running on the same host as this server."},
@@ -23,10 +26,10 @@ HTML = r'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name
 {% if not logged %}<section class="card" style="max-width:440px;margin:7vh auto"><h2>Welcome back</h2><p class="muted">Sign in to manage your Pupii server.</p><form method="post" action="/admin/login"><label class="field"><span>Username</span><input name="username" autocomplete="username" required autofocus></label><label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label><button type="submit" style="width:100%">Sign in</button></form><p class="muted small">First login: admin / admin. You must change this password before accessing settings.</p></section>
 {% elif must_change %}<section class="card" style="max-width:520px;margin:6vh auto"><span class="pill">FIRST LOGIN SETUP</span><h2 style="margin-top:12px">Change your default password</h2><p class="muted">The default login is only for initial setup. Choose a new password (at least 12 characters) to continue.</p><form method="post" action="/admin/change-password"><label class="field"><span>New password</span><input type="password" name="password" minlength="12" autocomplete="new-password" required></label><label class="field"><span>Confirm new password</span><input type="password" name="confirm" minlength="12" autocomplete="new-password" required></label><button>Set password and continue</button></form></section>
 {% else %}<div class="row"><div><span class="pill">ADMINISTRATOR</span><p class="muted">Configure the remote AI inference endpoint and plugin instructions.</p></div><div class="muted small">{{username}}</div></div>
-<section class="card"><h2>AI module</h2><form method="post" action="/admin/settings"><div class="grid"><label class="field"><span>Selected module</span><select name="module" id="module" onchange="moduleChanged()">{% for key,mod in modules.items() %}<option value="{{key}}" {{'selected' if settings.module==key else ''}}>{{mod.label}}</option>{% endfor %}</select></label><label class="field"><span>Model name</span><input name="model" id="model" value="{{settings.model}}" required></label></div><p class="muted small module-hint" id="moduleHint"></p><label class="field"><span>API base URL</span><input name="base_url" id="base_url" value="{{settings.base_url}}" placeholder="https://provider.example/v1" required></label><label class="field"><span>API key (leave blank to keep current)</span><input type="password" name="api_key" autocomplete="new-password" placeholder="{{'Configured — saved securely on this server' if settings.api_key else 'Paste provider key here'}}"></label><label class="field"><span>System instructions / personality</span><textarea name="system_prompt">{{settings.system_prompt}}</textarea></label><button type="submit">Save AI settings</button></form></section>
+<section class="card"><h2>AI module</h2><form method="post" action="/admin/settings"><div class="grid"><label class="field"><span>Selected module</span><select name="module" id="module" onchange="moduleChanged()">{% for key,mod in modules.items() %}<option value="{{key}}" {{'selected' if settings.module==key else ''}}>{{mod.label}}</option>{% endfor %}</select></label><label class="field" id="modelField"><span>Model name</span><input name="model" id="model" value="{{settings.model}}"></label></div><label class="field hide" id="localModelField"><span>Local model file (server/module)</span><select id="local_model" name="local_model"><option value="">-- Select a model file --</option>{% for filename in local_models %}<option value="{{filename}}" {{'selected' if settings.model==filename else ''}}>{{filename}}</option>{% endfor %}</select><span class="muted small">Folder: {{module_dir}} · <a href="/">Refresh list</a></span></label><p class="muted small module-hint" id="moduleHint"></p><label class="field" id="baseUrlField"><span>API base URL</span><input name="base_url" id="base_url" value="{{settings.base_url}}" placeholder="https://provider.example/v1"></label><label class="field" id="apiKeyField"><span>API key (leave blank to keep current)</span><input type="password" name="api_key" autocomplete="new-password" placeholder="{{'Configured — saved securely on this server' if settings.api_key else 'Paste provider key here'}}"></label><label class="field"><span>System instructions / personality</span><textarea name="system_prompt">{{settings.system_prompt}}</textarea></label><button type="submit">Save AI settings</button></form></section>
 <section class="card"><h2>Load ChatGPT plugin</h2><p class="muted">Upload a plugin package (.zip), a standalone manifest (.json), or paste plugin instructions. ZIP imports read supported manifest and instruction files without extracting the archive. Importing does not automatically execute external plugin APIs or grant tools.</p><form method="post" action="/admin/plugin" enctype="multipart/form-data"><label class="field"><span>Plugin package (.zip) or manifest (.json, optional)</span><input type="file" name="plugin_file" accept=".zip,application/zip,.json,application/json"></label><label class="field"><span>Plugin instructions / description</span><textarea name="instructions" placeholder="Paste the plugin's instructions or description here...">{{settings.plugin_instructions}}</textarea></label><label class="field"><span>Plugin name (optional)</span><input name="plugin_name" value="{{settings.plugin_name}}" placeholder="Imported plugin"></label><div class="row"><button type="submit">Save plugin</button>{% if settings.plugin_name %}<span class="pill">Loaded: {{settings.plugin_name}}</span>{% else %}<span class="muted small">No plugin loaded yet</span>{% endif %}</div></form></section>
 <section class="card"><h2>Server status</h2><div class="grid"><div><span class="muted small">Chat API</span><p><span class="pill">/chat</span></p></div><div><span class="muted small">Data storage</span><p>SQLite · persistent</p></div><div><span class="muted small">Provider key</span><p>{{'Configured' if settings.api_key else 'Not configured'}}</p></div></div><p class="muted small">Chat requests are forwarded to the configured AI inference API. Run the model on that inference host; this web app does not install or load the model.</p></section>
-{% endif %}</main><script>const modules={{ modules|tojson }};function moduleChanged(){const k=document.getElementById('module').value,m=modules[k];document.getElementById('moduleHint').textContent=m.hint;if(k!=='custom'){document.getElementById('base_url').value=m.base_url;document.getElementById('model').value=m.model;}}if(document.getElementById('module'))moduleChanged();</script></body></html>'''
+{% endif %}</main><script>const modules={{ modules|tojson }};function moduleChanged(){const k=document.getElementById('module').value,m=modules[k],local=k==='local';document.getElementById('moduleHint').textContent=m.hint;document.getElementById('localModelField').classList.toggle('hide',!local);document.getElementById('modelField').classList.toggle('hide',local);document.getElementById('baseUrlField').classList.toggle('hide',local);document.getElementById('apiKeyField').classList.toggle('hide',local);document.getElementById('model').required=!local;document.getElementById('base_url').required=!local;if(local){document.getElementById('model').value=document.getElementById('local_model').value;}else if(k!=='custom'){document.getElementById('base_url').value=m.base_url;document.getElementById('model').value=m.model;}}if(document.getElementById('module')){document.getElementById('local_model').addEventListener('change',()=>{document.getElementById('model').value=document.getElementById('local_model').value;});moduleChanged();}</script></body></html>'''
 
 def _connect():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -60,6 +63,14 @@ def _settings():
     finally: db.close()
     return {"module":values.get("module","openai"),"base_url":values.get("base_url",MODULES["openai"]["base_url"]),"model":values.get("model",MODULES["openai"]["model"]),"api_key":values.get("api_key",os.environ.get("OPENAI_API_KEY","")),"system_prompt":values.get("system_prompt",os.environ.get("PUPII_SYSTEM_PROMPT","You are Pupii, a playful, affectionate, cheeky, and helpful assistant. Be warm, practical, honest about limitations, and concise by default.")),"plugin_name":values.get("plugin_name",""),"plugin_instructions":values.get("plugin_instructions","")}
 
+def list_local_models():
+    """List candidate model files in the existing server/module directory."""
+    try:
+        MODULE_DIR.mkdir(parents=True, exist_ok=True)
+        return sorted(p.name for p in MODULE_DIR.iterdir() if p.is_file() and p.suffix.lower() in LOCAL_MODEL_EXTENSIONS)
+    except OSError:
+        return []
+
 def get_provider_settings():
     return _settings()
 
@@ -85,7 +96,7 @@ def _page(message="", error=False):
     user = _admin()
     logged = user is not None
     settings = _settings()
-    return render_template_string(HTML, logged=logged, must_change=bool(user["must_change"]) if user else False, username=user["username"] if user else "", settings=settings, modules=MODULES, message=message, error=error)
+    return render_template_string(HTML, logged=logged, must_change=bool(user["must_change"]) if user else False, username=user["username"] if user else "", settings=settings, modules=MODULES, local_models=list_local_models(), module_dir=str(MODULE_DIR), message=message, error=error)
 
 def register_admin_panel(app):
     def home():
@@ -139,7 +150,13 @@ def register_admin_panel(app):
         module = request.form.get("module", "openai")
         if module not in MODULES: return _page("Unknown AI module.", True), 400
         base_url, model = request.form.get("base_url", "").strip().rstrip("/"), request.form.get("model", "").strip()
-        if not base_url.startswith(("http://", "https://")) or not model: return _page("Enter a valid HTTP(S) base URL and model name.", True), 400
+        if module == "local":
+            model = request.form.get("local_model", "").strip()
+            if not model or model not in list_local_models(): return _page("Select an existing model file from server/module.", True), 400
+            if Path(model).name != model: return _page("Invalid local model selection.", True), 400
+            base_url = ""
+        elif not base_url.startswith(("http://", "https://")) or not model:
+            return _page("Enter a valid HTTP(S) base URL and model name.", True), 400
         values = {"module":module,"base_url":base_url,"model":model,"system_prompt":request.form.get("system_prompt", "").strip()}
         key = request.form.get("api_key", "").strip()
         if key: values["api_key"] = key
