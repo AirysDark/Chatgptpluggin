@@ -187,30 +187,10 @@ def open_chat():
     return response
 
 def _provider_reply(messages):
-    from webpanel import get_provider_settings, MODULE_DIR
+    # The model runs behind the configured AI inference server. This web app only
+    # forwards chat requests to its OpenAI-compatible API; it does not load GGUF files.
+    from webpanel import get_provider_settings
     settings = get_provider_settings()
-    local_module = settings.get("local_module", "").strip()
-    if local_module:
-        model_path = (MODULE_DIR / local_module).resolve()
-        if model_path.parent != MODULE_DIR.resolve() or not model_path.is_file():
-            raise RuntimeError("The selected local model file is missing from server/module/. Refresh Local modules in the web panel.")
-        try:
-            from llama_cpp import Llama
-        except ImportError as exc:
-            raise RuntimeError("Local GGUF inference is not installed on this server. Install a compatible llama-cpp-python runtime first.") from exc
-        cache_key = str(model_path)
-        cached = getattr(app, "_local_llama_model", None)
-        if not cached or getattr(app, "_local_llama_path", None) != cache_key:
-            app.logger.info("Loading local GGUF model: %s", model_path.name)
-            app._local_llama_model = Llama(model_path=cache_key, n_ctx=2048, n_threads=max(1, min(4, os.cpu_count() or 1)), verbose=False)
-            app._local_llama_path = cache_key
-        response = app._local_llama_model.create_chat_completion(
-            messages=messages, temperature=0.8, max_tokens=512
-        )
-        answer = str(response.get("choices", [{}])[0].get("message", {}).get("content", "")).strip()
-        if not answer:
-            raise RuntimeError("The local model returned an empty response.")
-        return answer
     api_key = settings["api_key"].strip()
     if not api_key:
         raise RuntimeError("No provider API key is configured. Sign in to the Pupii web panel and add one.")
