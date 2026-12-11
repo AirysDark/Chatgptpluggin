@@ -88,6 +88,86 @@ class PupiiServerTests(unittest.TestCase):
         estimated_tokens = sum(len(m["content"]) + 8 for m in fitted)
         self.assertLessEqual(estimated_tokens, 512 - 128 - 96)
 
+    def test_local_prompt_is_compacted_like_ai_server(self):
+        from app import _compact_local_messages
+
+        messages = [
+            {"role": "system", "content": "S" * 3000},
+            {"role": "user", "content": "old question"},
+            {"role": "assistant", "content": "old answer"},
+            {"role": "user", "content": "latest " * 300},
+        ]
+        with patch.dict(os.environ, {"PUPII_LOCAL_PROMPT_CHARS": "1800"}):
+            compact = _compact_local_messages(messages)
+        self.assertEqual(compact[0]["role"], "system")
+        self.assertEqual(len(compact[0]["content"]), 1800)
+        self.assertEqual(compact[-1]["role"], "user")
+        self.assertLessEqual(len(compact[-1]["content"]), 1000)
+        self.assertLessEqual(len(compact), 10)
+
+    def test_local_reply_uses_ai_server_inference_defaults(self):
+        import sys
+        import types
+        from pathlib import Path
+        from app import _local_reply
+
+        class FakeLlama:
+            def __init__(self, **kwargs):
+                self.options = kwargs
+                self.calls = []
+
+            def n_ctx(self):
+                return 2048
+
+            def tokenize(self, value, add_bos=False):
+                return list(value)
+
+            def detokenize(self, tokens):
+                return bytes(tokens)
+
+            def create_chat_completion(self, **kwargs):
+                self.calls.append(kwargs)
+                return {"choices": [{"message": {"content": "Local test reply"}}]}
+
+        fake_instances = []
+        def fake_constructor(**kwargs):
+            instance = FakeLlama(**kwargs)
+            fake_instances.append(instance)
+            return instance
+
+        fake_module = types.SimpleNamespace(Llama=fake_constructor)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            module_dir = Path(temp_dir) / "module"
+            module_dir.mkdir()
+            (module_dir / "test.gguf").write_bytes(b"fake")
+            with patch("app.APP_DIR", Path(temp_dir)), \\
+                 patch("webpanel.get_provider_settings", return_value={
+                     "model": "test.gguf", "system_prompt": "", "plugin_instructions": ""
+                 }), \\
+                 patch.dict(sys.modules, {"llama_cpp": fake_module}), \\
+                 patch.dict(os.environ, {
+                     "PUPII_LOCAL_THREADS": "4",
+                     "PUPII_LOCAL_THREADS_BATCH": "4",
+                     "PUPII_LOCAL_BATCH": "256",
+                     "PUPII_LOCAL_MAX_TOKENS": "32",
+                 }, clear=False):
+                reply = _local_reply([
+                    {"role": "system", "content": "You are Pupii."},
+                    {"role": "user", "content": "hello"},
+                ])
+
+        self.assertEqual(reply, "Local test reply")
+        options = fake_instances[0].options
+        self.assertEqual(options["n_threads"], 4)
+        self.assertEqual(options["n_threads_batch"], 4)
+        self.assertEqual(options["n_batch"], 256)
+        call = fake_instances[0].calls[0]
+        self.assertEqual(call["max_tokens"], 32)
+        self.assertEqual(call["temperature"], 0.75)
+        self.assertEqual(call["top_p"], 0.9)
+        self.assertEqual(call["repeat_penalty"], 1.12)
+        self.assertFalse(call["stream"])
+
     def test_chat_returns_local_generation_diagnostic(self):
         with patch("app._provider_reply", side_effect=RuntimeError(
             "Local model generation failed: ValueError: test diagnostic"
