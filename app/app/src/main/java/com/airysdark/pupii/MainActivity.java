@@ -21,6 +21,7 @@ import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -70,6 +71,8 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("pupii_settings", MODE_PRIVATE);
+        aiServerEmailInMemory = prefs.getString("server_email", "pupii1986x2@gmail.com");
+        aiServerPasswordInMemory = SecureCredentialStore.load(this);
         loadPrompt();
         buildUi();
         loadHistory();
@@ -170,9 +173,12 @@ public class MainActivity extends Activity {
         chatBackend.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, chatBackends));
         chatBackend.setSelection(prefs.getInt("chat_backend", 0));
         EditText serverUrl = field("AI Server URL", prefs.getString("server_url", "https://ai-server.ddns.net"));
-        EditText serverEmail = field("AI Server account email", aiServerEmailInMemory.isEmpty() ? "pupii1986x2@gmail.com" : aiServerEmailInMemory);
-        EditText serverPassword = field("AI Server password (session only)", aiServerPasswordInMemory);
+        EditText serverEmail = field("AI Server account email", aiServerEmailInMemory);
+        EditText serverPassword = field("AI Server password", aiServerPasswordInMemory);
         serverPassword.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        CheckBox rememberServerPassword = new CheckBox(this);
+        rememberServerPassword.setText("Remember password securely on this device");
+        rememberServerPassword.setChecked(prefs.getBoolean("remember_server_password", true));
         EditText endpoint = field("OpenAI-compatible chat API base URL", prefs.getString("endpoint", "https://api.openai.com"));
         EditText model = field("OpenAI-compatible chat model", prefs.getString("model", "gpt-4o-mini"));
         EditText key = field("OpenAI API key (session only)", apiKeyInMemory);
@@ -195,6 +201,7 @@ public class MainActivity extends Activity {
         form.addView(serverUrl);
         form.addView(serverEmail);
         form.addView(serverPassword);
+        form.addView(rememberServerPassword);
         form.addView(label("OPTIONAL OPENAI-COMPATIBLE CHAT"));
         form.addView(endpoint);
         form.addView(model);
@@ -220,11 +227,21 @@ public class MainActivity extends Activity {
                     String imageModelName = imageModel.getText().toString().trim();
                     aiServerEmailInMemory = serverEmail.getText().toString().trim();
                     aiServerPasswordInMemory = serverPassword.getText().toString();
+                    boolean rememberPassword = rememberServerPassword.isChecked();
+                    try {
+                        if (rememberPassword) SecureCredentialStore.save(this, aiServerPasswordInMemory);
+                        else SecureCredentialStore.clear(this);
+                    } catch (Exception credentialError) {
+                        status.setText("Could not securely save password. Enter it again next time.");
+                        aiServerPasswordInMemory = "";
+                    }
                     apiKeyInMemory = key.getText().toString().trim();
                     aiServerClient = null;
                     prefs.edit()
                             .putInt("chat_backend", chatBackend.getSelectedItemPosition())
                             .putString("server_url", serverBaseUrl)
+                            .putString("server_email", aiServerEmailInMemory)
+                            .putBoolean("remember_server_password", rememberPassword)
                             .putString("endpoint", chatUrl)
                             .putString("model", chatModel)
                             .putString("image_endpoint", imageUrl)
@@ -232,7 +249,7 @@ public class MainActivity extends Activity {
                             .putInt("image_backend", backend.getSelectedItemPosition())
                             .putInt("image_size", size.getSelectedItemPosition())
                             .apply();
-                    status.setText("Settings saved. AI Server password and API keys stay in memory only.");
+                    status.setText(rememberPassword ? "Settings saved. Pupii AI Server will be used automatically; password is encrypted on this device." : "Settings saved. AI Server password will only remain in memory until the app closes.");
                 })
                 .show();
     }
