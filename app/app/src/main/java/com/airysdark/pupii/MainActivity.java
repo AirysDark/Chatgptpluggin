@@ -470,9 +470,9 @@ public class MainActivity extends Activity {
         ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE))
                 .hideSoftInputFromWindow(messageInput.getWindowToken(), 0);
         executor.execute(() -> {
+            boolean offlineRequest = isOfflineMode();
             try {
                 String answer;
-                boolean offlineRequest = isOfflineMode();
                 if (offlineRequest) {
                     String modelId = prefs.getString("offline_model_id", "qwen15");
                     File modelFile = OfflineModelCatalog.file(this, modelId);
