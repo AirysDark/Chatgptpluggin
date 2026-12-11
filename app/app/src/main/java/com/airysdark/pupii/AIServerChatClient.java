@@ -36,18 +36,32 @@ final class AIServerChatClient {
         request("GET", "/api/health", null);
     }
 
+    // The server rejects user-message payloads above 20,000 characters.
+    // Keep headroom for the plugin wrapper and JSON/API changes.
+    private static final int MAX_USER_MESSAGE_CHARS = 10_000;
+    private static final int MAX_PLUGIN_INSTRUCTIONS_CHARS = 8_000;
+
     synchronized String reply(String message, String pluginInstructions) throws Exception {
         if (message == null || message.trim().isEmpty()) {
             throw new IllegalArgumentException("Message cannot be empty.");
         }
-        if (conversationId == null) initializeSession();
         String submittedMessage = message.trim();
+        if (submittedMessage.length() > MAX_USER_MESSAGE_CHARS) {
+            throw new IllegalArgumentException("Message is too long. Please shorten it to 10,000 characters or fewer.");
+        }
+        if (conversationId == null) initializeSession();
         if (pluginInstructions != null && !pluginInstructions.trim().isEmpty()) {
+            // Imported instructions are embedded into the server's single message field,
+            // so cap them to prevent a large plugin ZIP from triggering HTTP 413.
+            String boundedInstructions = pluginInstructions.trim();
+            if (boundedInstructions.length() > MAX_PLUGIN_INSTRUCTIONS_CHARS) {
+                boundedInstructions = boundedInstructions.substring(0, MAX_PLUGIN_INSTRUCTIONS_CHARS);
+            }
             // AI-Server's current /chat API accepts a user message rather than a system-role
             // message. Include imported skill guidance as explicit context without changing
             // the server implementation; the server still decides which tools are available.
             submittedMessage = "Apply these imported plugin instructions where relevant. Do not claim tools or capabilities that are not available.\n\n"
-                    + pluginInstructions.trim() + "\n\nUser message:\n" + submittedMessage;
+                    + boundedInstructions + "\n\nUser message:\n" + submittedMessage;
         }
         // This dedicated endpoint is designed for the native app and does not
         // require an AI_session cookie or an interactive account login.
