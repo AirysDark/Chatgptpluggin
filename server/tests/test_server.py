@@ -127,6 +127,12 @@ class PupiiServerTests(unittest.TestCase):
 
             def create_chat_completion(self, **kwargs):
                 self.calls.append(kwargs)
+                if kwargs.get("stream"):
+                    return iter([
+                        {"choices": [{"delta": {"role": "assistant", "content": ""}}]},
+                        {"choices": [{"delta": {"content": "Local "}}]},
+                        {"choices": [{"delta": {"content": "test reply"}}]},
+                    ])
                 return {"choices": [{"message": {"content": "Local test reply"}}]}
 
         fake_instances = []
@@ -168,7 +174,7 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(call["temperature"], 0.75)
         self.assertEqual(call["top_p"], 0.9)
         self.assertEqual(call["repeat_penalty"], 1.12)
-        self.assertFalse(call["stream"])
+        self.assertTrue(call["stream"])
 
     def test_chat_returns_local_generation_diagnostic(self):
         with patch("app._provider_reply", side_effect=RuntimeError(
