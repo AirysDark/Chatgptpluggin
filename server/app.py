@@ -112,6 +112,9 @@ def _init_db():
                 role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
                 content TEXT NOT NULL, created_at INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS ai_server_state (
+                key TEXT PRIMARY KEY, value TEXT NOT NULL
+            );
         """)
         connection.commit()
     finally:
@@ -427,12 +430,88 @@ def _local_reply(messages):
     return answer
 
 
-def _provider_reply(messages):
-    """Dispatch chat to the selected local model or configured remote provider."""
+def _ai_server_reply(messages):
+    """Forward chat to the existing AI-Server; inference and AI settings live there."""
     from webpanel import get_provider_settings
     settings = get_provider_settings()
-    if settings["module"] == "local":
-        return _local_reply(messages)
+    base_url = str(settings.get("base_url") or os.environ.get(
+        "PUPII_AI_SERVER_URL", "https://ai-server.ddns.net"
+    )).strip().rstrip("/")
+    endpoint = base_url if base_url.endswith("/api/pupii/chat") else base_url + "/api/pupii/chat"
+    latest_user = next(
+        (str(message.get("content", "")) for message in reversed(messages)
+         if isinstance(message, dict) and message.get("role") == "user"),
+        "",
+    ).strip()
+    if not latest_user:
+        raise RuntimeError("No user message was available to forward to AI-Server.")
+
+    state = _db().execute(
+        "SELECT value FROM ai_server_state WHERE key = 'conversation_id'"
+    ).fetchone()
+    payload = {"message": latest_user}
+    if state and state["value"]:
+        payload["conversation_id"] = state["value"]
+    request_body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        endpoint,
+        data=request_body,
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    timeout = max(10.0, min(float(os.environ.get("PUPII_AI_SERVER_TIMEOUT_SECONDS", "240")), 270.0))
+    started = time.monotonic()
+    app.logger.info("AI-Server request started: endpoint=%s timeout_seconds=%s", endpoint, timeout)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            body = json.loads(exc.read().decode("utf-8", errors="replace"))
+            if isinstance(body, dict):
+                detail = str(body.get("error", "")).strip()[:240]
+        except (ValueError, OSError):
+            pass
+        app.logger.warning(
+            "AI-Server HTTP error: status=%s detail=%s",
+            exc.code, detail or "no detail",
+        )
+        raise RuntimeError(
+            "AI-Server returned HTTP " + str(exc.code) +
+            (": " + detail if detail else ". Check AI-Server configuration and logs.")
+        ) from exc
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        app.logger.warning("AI-Server request failed: %s", type(exc).__name__)
+        raise RuntimeError("Could not reach AI-Server or decode its response. Check the AI-Server URL and service status.") from exc
+
+    if not isinstance(result, dict) or not result.get("ok", True):
+        detail = str(result.get("error", "AI-Server returned an invalid response."))[:240] if isinstance(result, dict) else "AI-Server returned an invalid response."
+        raise RuntimeError(detail)
+    answer = str(result.get("reply", "") or "").strip()
+    if not answer:
+        raise RuntimeError("AI-Server returned an empty reply.")
+    remote_conversation_id = str(result.get("conversation_id", "") or "").strip()
+    if remote_conversation_id:
+        _db().execute(
+            "INSERT INTO ai_server_state(key, value) VALUES('conversation_id', ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (remote_conversation_id,),
+        )
+        _db().commit()
+    app.logger.info(
+        "AI-Server request completed: elapsed_seconds=%.2f reply_chars=%s",
+        time.monotonic() - started, len(answer),
+    )
+    return answer
+
+
+def _provider_reply(messages):
+    """Use AI-Server for local inference; its saved settings choose the actual model/provider."""
+    from webpanel import get_provider_settings
+    settings = get_provider_settings()
+    if settings["module"] in ("local", "ai_server"):
+        return _ai_server_reply(messages)
     api_key = settings["api_key"].strip()
     if not api_key:
         raise RuntimeError("No provider API key is configured. Select Local and place a GGUF model in server/module, or configure a remote provider key.")
