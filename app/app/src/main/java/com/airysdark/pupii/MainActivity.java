@@ -52,7 +52,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final int REQUEST_IMPORT_PLUGIN = 4102;
-    private static final String AI_SERVER_URL = "https://ai-server.ddns.net";
+    private static final String AI_SERVER_URL = "https://airysdarkx2.pythonanywhere.com";
     static final class ChatMessage {
         final boolean fromUser;
         final String text;
