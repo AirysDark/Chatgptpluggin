@@ -107,3 +107,8 @@ An isolated Python client and setup notes are in [`integration/`](integration/RE
 ## Standalone Android app
 
 The separate Android Studio project is in [`app/`](app/README.md). It includes a floating chat bubble, a native chat screen, local chat history, and uses `https://ai-server.ddns.net/` as its default chat backend through the server's native session API. An optional OpenAI-compatible backend and separate image-generation providers remain configurable. See the [app README](app/README.md) for build instructions and limitations. GitHub Actions builds a debug APK when app files change; the artifact is named `pupii-debug-apk`.
+
+
+## Standalone PythonAnywhere chat server
+
+The repository now includes a standalone Flask backend in [server/](server/README.md) that implements the native Android app's session API, stores the Pupii conversation in SQLite, and calls a configurable OpenAI-compatible chat provider. Follow the server guide to deploy it on PythonAnywhere. Provider keys and login credentials belong in the private host configuration, never in Git. This server does not modify the separate AirysDark/AI-Server repository and does not provide image generation or plugin tool execution.
