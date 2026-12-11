@@ -23,9 +23,9 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions uploads 
 
 ## Chat setup
 
-The default chat backend is the Pupii server at `https://ai-server.ddns.net/`; the app selects this backend automatically on a fresh install. The client checks `/api/health`, then sends messages to `/api/pupii/chat` and reuses the returned conversation ID. This endpoint does not require an app email, password, or login cookie. **The app does not download, install, or run Llama or any GGUF model.** Model inference happens on the configured server; provider/model configuration and any provider API key stay server-side.
+The app automatically connects to the Pupii server at `https://ai-server.ddns.net/`. There is no in-app AI/backend selector or settings screen. On launch, it checks `/api/health`, then sends messages to `/api/pupii/chat` and reuses the returned conversation ID. This endpoint does not require an app email, password, or login cookie. **The app does not download, install, or run Llama or any GGUF model.** Model selection and inference happen server-side.
 
-The URL configured under **Pupii > Settings > AI Server URL** must point to the host running this repository's `server/app.py`. The root URL (`/`) opens the separate browser admin panel and may ask for its admin username/password; that is not an Android chat login. If the app asks for credentials, verify that **Chat backend** is set to **AI Server** and that the URL is the intended server. A GET request to `/api/pupii/chat` should return HTTP 405 because the route accepts POST; HTTP 404 suggests a stale or different deployment.
+The fixed server URL in the app must point to the host running this repository's `server/app.py`. The root URL (`/`) opens the separate browser admin panel and may ask for its admin username/password; that is not an Android chat login. If the app asks for credentials, the deployed host may be serving the wrong application or an outdated server build. A GET request to `/api/pupii/chat` should return HTTP 405 because the route accepts POST; HTTP 404 suggests a stale or different deployment.
 
 The optional **OpenAI-compatible API** backend remains available in Settings for providers that implement `/v1/chat/completions`. Its API key is held in memory only. This is separate from a ChatGPT subscription.
 
