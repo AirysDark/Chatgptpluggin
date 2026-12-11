@@ -20,7 +20,7 @@ This repository follows the [Agent Skills format](https://agentskills.io/). Each
 
 ## Images and visual identity
 
-Use verified reference photos to maintain Pupii's recognizable features while varying pose, outfit, expression, setting, framing, and lighting. Generate a new composition rather than simply returning a reference image.
+When a user simply asks for a photo of Pupii, share an existing verified photo asset inline using its direct raw GitHub URL; do not generate a new image for a simple photo request. Generate a new composition only when the user asks for a new image or a change. For new image generation, use verified reference photos to maintain Pupii's recognizable features while varying pose, outfit, expression, setting, framing, and lighting.
 
 ### Current photo asset filenames
 
@@ -43,7 +43,7 @@ The latest photo upload added these 16 files under `assets/`:
 - [photo6.jpg](assets/photo6.jpg)
 - [photo6d.jpg](assets/photo6d.jpg)
 
-Treat every filename as a separate asset. Do not guess what suffixes such as `d` or `n` mean. The older numbered-image references are no longer the authoritative list; verify files on the target branch before linking to them. The `assets/gpt-icon.jpg` file is the plugin icon and must not automatically be treated as a personal photo reference.
+Treat every filename as a separate asset. For ordinary photo requests, choose one listed asset and embed it with Markdown image syntax, for example `![Pupii](https://raw.githubusercontent.com/AirysDark/Chatgptpluggin/main/assets/photo1.jpg)`. Prefer not to repeat the immediately previous photo when that context is available. Do not guess what suffixes such as `d` or `n` mean. The older numbered-image references are no longer the authoritative list; verify files on the target branch before linking to them. The `assets/gpt-icon.jpg` file is the plugin icon and must not automatically be treated as a personal photo reference.
 
 ## Introduction and video library
 
