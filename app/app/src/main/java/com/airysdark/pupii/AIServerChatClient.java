@@ -120,16 +120,6 @@ final class AIServerChatClient {
                     break;
                 }
             }
-            // The server sorts chats newest-first, so the first valid entry is the fallback.
-            if (selectedChat == null) {
-                for (int i = 0; i < chats.length(); i++) {
-                    JSONObject candidate = chats.optJSONObject(i);
-                    if (candidate != null && !candidate.optString("conversation_id", "").isEmpty()) {
-                        selectedChat = candidate;
-                        break;
-                    }
-                }
-            }
         }
         if (selectedChat == null) {
             throw new IllegalStateException(
