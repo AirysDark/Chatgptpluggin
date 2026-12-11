@@ -335,8 +335,8 @@ def _local_reply(messages):
     generation_started = time.monotonic()
     # Separate prompt preparation from native inference in logs. If the next
     # "generation completed" entry never appears, the blocking call is inside llama.cpp.
-    app.logger.info("Local prompt prepared: file=%s messages=%s prompt_chars=%s elapsed_seconds=%.2f",
-                    candidate.name, len(fitted_messages), prompt_chars, generation_started - load_started if "load_started" in locals() else 0.0)
+    app.logger.info("Local prompt prepared: file=%s messages=%s prompt_chars=%s",
+                    candidate.name, len(fitted_messages), prompt_chars)
     app.logger.info(
         "Local generation started: file=%s messages=%s prompt_chars=%s context=%s threads=%s batch_threads=%s batch=%s max_tokens=%s",
         candidate.name, len(fitted_messages), prompt_chars,
