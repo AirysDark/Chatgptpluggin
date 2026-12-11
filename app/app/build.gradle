@@ -5,8 +5,9 @@ plugins {
 android {
     sourceSets {
         main {
-            // Reuse the repository's existing assets/gpt-icon.jpg in the APK.
-            assets.srcDirs += "$rootDir/../../assets"
+            // Resolve from this module directory: app/app/../../assets -> repository assets/.
+            // rootDir points at the root Gradle project (app/), which would resolve incorrectly.
+            assets.srcDirs += file("$projectDir/../../assets")
         }
     }
 
