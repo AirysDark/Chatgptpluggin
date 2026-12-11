@@ -9,6 +9,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -162,7 +163,7 @@ final class AIServerChatClient {
         try {
             connection.setRequestMethod(method);
             connection.setConnectTimeout(20000);
-            connection.setReadTimeout(90000);
+            connection.setReadTimeout(300000);
             connection.setRequestProperty("Accept", "application/json");
             if (!cookies.isEmpty()) {
                 StringBuilder header = new StringBuilder();
@@ -218,6 +219,11 @@ final class AIServerChatClient {
                         + json.optString("error", json.optString("message", text.toString())));
             }
             return json;
+        } catch (SocketTimeoutException timeout) {
+            throw new IllegalStateException(
+                    "Timed out waiting for AI Server at " + path
+                            + ". Pupii may still be processing the message. Check the existing chat before retrying to avoid sending it twice.",
+                    timeout);
         } finally {
             connection.disconnect();
         }
