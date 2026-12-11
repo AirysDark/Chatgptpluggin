@@ -147,9 +147,10 @@ final class AIServerChatClient {
                 }
             }
             int code = connection.getResponseCode();
-            List<String> setCookies = connection.getHeaderFields().get("Set-Cookie");
-            if (setCookies != null) {
-                for (String setCookie : setCookies) {
+            for (Map.Entry<String, List<String>> header : connection.getHeaderFields().entrySet()) {
+                if (header.getKey() == null || !header.getKey().equalsIgnoreCase("Set-Cookie")
+                        || header.getValue() == null) continue;
+                for (String setCookie : header.getValue()) {
                     if (setCookie == null) continue;
                     String pair = setCookie.split(";", 2)[0];
                     int equals = pair.indexOf('=');
