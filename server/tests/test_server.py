@@ -17,6 +17,18 @@ class PupiiServerTests(unittest.TestCase):
     def setUp(self):
         app.config.update(TESTING=True)
         self.client = app.test_client()
+        # Each test starts with a clean default admin login; these tests share
+        # one temporary SQLite database for the module's lifetime.
+        db = webpanel._connect()
+        try:
+            db.execute(
+                "UPDATE admin_users SET password_hash=?, must_change=1",
+                (webpanel._hash("admin"),),
+            )
+            db.execute("DELETE FROM admin_sessions")
+            db.commit()
+        finally:
+            db.close()
 
     def login(self):
         response = self.client.post("/api/auth/login", json={
