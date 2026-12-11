@@ -271,27 +271,17 @@ def _fit_local_messages(messages, llama, max_tokens):
 
 
 def _compact_local_messages(messages):
-    """Use AI-Server's two-message prompt shape for CPU-hosted GGUF inference."""
+    """Mirror AI-Server's compact system + current-user prompt for local GGUF inference."""
     prompt_limit = max(800, int(os.environ.get("PUPII_LOCAL_PROMPT_CHARS", "1800")))
     valid = [dict(message) for message in messages if isinstance(message, dict)]
     system = next((str(m.get("content", "")) for m in valid if m.get("role") == "system"), "")
     user_messages = [m for m in valid if m.get("role") == "user"]
     latest_user = str(user_messages[-1].get("content", "")) if user_messages else ""
-    # AI-Server sends one current user prompt rather than replaying every stored turn.
-    # Keep a small amount of immediate conversational context without bloating inference.
-    prior = [m for m in valid if m.get("role") in ("user", "assistant")][:-1][-2:]
-    context_lines = []
-    for item in prior:
-        content = str(item.get("content", "")).strip()
-        if content:
-            context_lines.append(("User" if item.get("role") == "user" else "Pupii") + ": " + content[:240])
-    user_prompt = ""
-    if context_lines:
-        user_prompt = "Recent conversation:\\n" + "\\n".join(context_lines) + "\\n\\n"
-    user_prompt += latest_user[:1000]
+    user_prompt = latest_user.strip()[:1000]
+    user_prompt += "\\n\\nReply naturally and briefly."
     return [
         {"role": "system", "content": system[:prompt_limit]},
-        {"role": "user", "content": user_prompt[:1800]},
+        {"role": "user", "content": user_prompt[:1200]},
     ]
 
 
@@ -343,6 +333,10 @@ def _local_reply(messages):
     fitted_messages = _fit_local_messages(fitted_messages, cache["instance"], max_tokens)
     prompt_chars = sum(len(str(message.get("content", ""))) for message in fitted_messages)
     generation_started = time.monotonic()
+    # Separate prompt preparation from native inference in logs. If the next
+    # "generation completed" entry never appears, the blocking call is inside llama.cpp.
+    app.logger.info("Local prompt prepared: file=%s messages=%s prompt_chars=%s elapsed_seconds=%.2f",
+                    candidate.name, len(fitted_messages), prompt_chars, generation_started - load_started if "load_started" in locals() else 0.0)
     app.logger.info(
         "Local generation started: file=%s messages=%s prompt_chars=%s context=%s threads=%s batch_threads=%s batch=%s max_tokens=%s",
         candidate.name, len(fitted_messages), prompt_chars,
