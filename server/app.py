@@ -514,7 +514,7 @@ def _provider_reply(messages):
         return _ai_server_reply(messages)
     api_key = settings["api_key"].strip()
     if not api_key:
-        raise RuntimeError("No provider API key is configured. Select Local and place a GGUF model in server/module, or configure a remote provider key.")
+        raise RuntimeError("No provider API key is configured. Select AI-Server to use its saved model settings, or configure a remote provider key.")
     base_url = settings["base_url"].strip().rstrip("/")
     model = settings["model"].strip()
     if not base_url or not model:
