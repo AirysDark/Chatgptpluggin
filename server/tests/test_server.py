@@ -50,6 +50,32 @@ class PupiiServerTests(unittest.TestCase):
         provider.assert_called_once()
 
 
+    def test_local_prompt_is_trimmed_to_context_window(self):
+        from app import _fit_local_messages
+
+        class FakeLlama:
+            def n_ctx(self):
+                return 512
+
+            def tokenize(self, value, add_bos=False):
+                return list(value)
+
+            def detokenize(self, tokens):
+                return bytes(tokens)
+
+        messages = [
+            {"role": "system", "content": "system instructions " * 100},
+            {"role": "user", "content": "old question " * 30},
+            {"role": "assistant", "content": "old answer " * 30},
+            {"role": "user", "content": "latest question"},
+        ]
+        fitted = _fit_local_messages(messages, FakeLlama(), 128)
+        self.assertEqual(fitted[-1]["content"], "latest question")
+        self.assertEqual(fitted[0]["role"], "system")
+        # Context budget is 512 - 128 output tokens - 96 safety tokens.
+        estimated_tokens = sum(len(m["content"]) + 8 for m in fitted)
+        self.assertLessEqual(estimated_tokens, 512 - 128 - 96)
+
     def test_chat_returns_local_generation_diagnostic(self):
         with patch("app._provider_reply", side_effect=RuntimeError(
             "Local model generation failed: ValueError: test diagnostic"
