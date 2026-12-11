@@ -103,12 +103,25 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.rgb(16, 16, 20));
         setContentView(root);
 
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
+        ImageView pupiiIcon = new ImageView(this);
+        pupiiIcon.setContentDescription("Pupii");
+        pupiiIcon.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(52), dp(52));
+        iconParams.setMargins(0, 0, dp(10), 0);
+        header.addView(pupiiIcon, iconParams);
+        loadHeaderIcon(pupiiIcon);
+
         TextView title = new TextView(this);
-        title.setText("🐾 Pupii");
+        title.setText("Pupii");
         title.setTextSize(25);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(Color.rgb(255, 92, 154));
-        root.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        header.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
         TextView subtitle = new TextView(this);
         subtitle.setText("Your chat companion — images are created right here.");
@@ -179,6 +192,26 @@ public class MainActivity extends Activity {
         sendButton.setOnClickListener(v -> sendMessage());
         composer.addView(sendButton);
         root.addView(composer);
+    }
+
+    private void loadHeaderIcon(ImageView imageView) {
+        try (InputStream boundsStream = getAssets().open("gpt-icon.jpg")) {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeStream(boundsStream, null, bounds);
+            int sampleSize = 1;
+            while (bounds.outWidth / sampleSize > 160 || bounds.outHeight / sampleSize > 160) {
+                sampleSize *= 2;
+            }
+            try (InputStream imageStream = getAssets().open("gpt-icon.jpg")) {
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inSampleSize = sampleSize;
+                Bitmap icon = BitmapFactory.decodeStream(imageStream, null, options);
+                if (icon != null) imageView.setImageBitmap(icon);
+            }
+        } catch (Exception error) {
+            // Keep the title usable if the optional repository image is unavailable.
+        }
     }
 
     private void choosePluginPackage() {
