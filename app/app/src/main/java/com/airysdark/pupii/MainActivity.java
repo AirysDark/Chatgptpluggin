@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         loadHistory();
         renderHistory();
         String loadedPlugin = prefs.getString("imported_plugin_name", "");
-        if (!loadedPlugin.isEmpty()) status.setText("Plugin active: " + loadedPlugin + ". Instructions will be included in chat requests.");
+        if (!loadedPlugin.isEmpty()) status.setText("Plugin active: " + loadedPlugin + ". Instructions are sent separately from your messages.");
         connectToServer();
         if (!prefs.getBoolean("bubble_first_open_prompted", false)) {
             root.post(this::askAboutBubbleOnFirstOpen);
