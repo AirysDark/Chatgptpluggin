@@ -146,6 +146,31 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/")
 
+    def test_admin_error_log_viewer_shows_recent_log(self):
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as log_dir:
+            log_path = Path(log_dir, "pupii-errors.log")
+            log_path.write_text(
+                "2026-12-11 10:00:00 UTC ERROR app: Example traceback line\\n",
+                encoding="utf-8",
+            )
+            login = self.client.post("/admin/login", data={"username": "admin", "password": "admin"})
+            self.assertEqual(login.status_code, 302)
+            changed = self.client.post("/admin/change-password", data={
+                "password": "a-new-long-test-password", "confirm": "a-new-long-test-password"
+            })
+            self.assertEqual(changed.status_code, 200)
+            with patch("webpanel.ERROR_LOG_PATH", log_path):
+                response = self.client.get("/admin/errors")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(b"Pupii Error Log", response.data)
+            self.assertIn(b"Example traceback line", response.data)
+
+    def test_admin_error_log_viewer_requires_login(self):
+        response = self.client.get("/admin/errors")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/")
+
     def test_admin_first_login_forces_password_change(self):
         response = self.client.post("/admin/login", data={"username": "admin", "password": "admin"})
         self.assertEqual(response.status_code, 302)
