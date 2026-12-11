@@ -188,6 +188,64 @@ def open_chat():
 
 _LOCAL_MODEL_CACHE = {"path": None, "mtime": None, "size": None, "instance": None}
 
+def _fit_local_messages(messages, llama, max_tokens):
+    """Trim a chat prompt to fit the selected GGUF model's context window."""
+    fitted = [dict(message) for message in messages]
+    try:
+        context_size = int(llama.n_ctx())
+    except (AttributeError, TypeError, ValueError):
+        context_size = max(512, int(os.environ.get("PUPII_LOCAL_CONTEXT_TOKENS", "2048")))
+    # Leave room for template overhead and the generated answer.
+    budget = max(128, context_size - max(1, int(max_tokens)) - 96)
+
+    def token_count(message):
+        content = str(message.get("content", ""))
+        try:
+            return len(llama.tokenize(content.encode("utf-8"), add_bos=False)) + 8
+        except (TypeError, AttributeError):
+            # Fallback estimate for unusual llama-cpp-python versions.
+            return max(1, len(content) // 3) + 8
+
+    def total_tokens():
+        return sum(token_count(message) for message in fitted)
+
+    # Keep the system prompt and newest user message; discard older turns first.
+    while total_tokens() > budget:
+        conversational = [i for i, message in enumerate(fitted) if message.get("role") != "system"]
+        if len(conversational) > 1:
+            fitted.pop(conversational[0])
+            continue
+        break
+
+    # If instructions or the newest message alone still exceed the budget,
+    # truncate that content using the model tokenizer instead of failing 502.
+    while total_tokens() > budget:
+        candidates = sorted(
+            range(len(fitted)),
+            key=lambda i: len(str(fitted[i].get("content", ""))),
+            reverse=True,
+        )
+        if not candidates:
+            break
+        index = candidates[0]
+        content = str(fitted[index].get("content", ""))
+        try:
+            tokens = llama.tokenize(content.encode("utf-8"), add_bos=False)
+            excess = total_tokens() - budget
+            keep = max(32, len(tokens) - excess - 16)
+            if len(tokens) <= keep:
+                keep = max(16, len(tokens) // 2)
+            shortened = llama.detokenize(tokens[:keep]).decode("utf-8", errors="ignore")
+            if shortened == content or not shortened:
+                shortened = content[:max(100, int(len(content) * 0.7))]
+            fitted[index]["content"] = shortened
+        except (TypeError, AttributeError, UnicodeError):
+            fitted[index]["content"] = content[:max(100, int(len(content) * 0.7))]
+        if len(str(fitted[index].get("content", ""))) < 100:
+            break
+    return fitted
+
+
 def _local_reply(messages):
     """Run a GGUF model stored under server/module using llama-cpp-python."""
     from webpanel import get_provider_settings
@@ -225,10 +283,12 @@ def _local_reply(messages):
             detail = f"{type(exc).__name__}: {str(exc).strip()[:300]}"
             raise RuntimeError("Could not load the selected GGUF model: " + detail) from exc
         cache.update(path=str(candidate), mtime=stat.st_mtime, size=stat.st_size, instance=instance)
+    max_tokens = max(1, int(os.environ.get("PUPII_LOCAL_MAX_TOKENS", "256")))
+    fitted_messages = _fit_local_messages(messages, cache["instance"], max_tokens)
     try:
         result = cache["instance"].create_chat_completion(
-            messages=messages, temperature=0.8,
-            max_tokens=max(1, int(os.environ.get("PUPII_LOCAL_MAX_TOKENS", "256"))),
+            messages=fitted_messages, temperature=0.8,
+            max_tokens=max_tokens,
         )
         answer = result["choices"][0]["message"]["content"]
     except Exception as exc:
