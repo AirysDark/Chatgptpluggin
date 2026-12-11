@@ -32,6 +32,10 @@ final class AIServerChatClient {
         }
     }
 
+    synchronized void checkConnection() throws Exception {
+        request("GET", "/api/health", null);
+    }
+
     synchronized String reply(String message, String pluginInstructions) throws Exception {
         if (message == null || message.trim().isEmpty()) {
             throw new IllegalArgumentException("Message cannot be empty.");
