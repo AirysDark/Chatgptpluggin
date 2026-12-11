@@ -146,8 +146,13 @@ final class AIServerChatClient {
                         + code + ").", parseError);
             }
             if (code < 200 || code >= 300) {
-                throw new IllegalStateException("AI Server HTTP " + code + ": "
-                        + json.optString("error", json.optString("message", text.toString())));
+                String detail = json.optString("error", json.optString("message", text.toString()));
+                if (code == 404 && "/api/pupii/chat".equals(path)) {
+                    detail = "Chat endpoint /api/pupii/chat was not found. Update the deployed Chatgptpluggin/server files and reload PythonAnywhere.";
+                } else if (code == 401 && "/api/pupii/chat".equals(path)) {
+                    detail = "This Pupii chat endpoint should not require app login. The URL may point to a different or outdated server.";
+                }
+                throw new IllegalStateException("AI Server HTTP " + code + ": " + detail);
             }
             return json;
         } catch (SocketTimeoutException timeout) {
