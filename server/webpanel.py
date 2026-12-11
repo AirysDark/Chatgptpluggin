@@ -156,9 +156,9 @@ def register_admin_panel(app):
         upload = request.files.get("plugin_file") or request.files.get("manifest")
         if upload and upload.filename:
             filename = upload.filename.lower()
-            raw = upload.read(5 * 1024 * 1024 + 1)
-            if len(raw) > 5 * 1024 * 1024:
-                return _page("Plugin upload is too large (maximum 5 MB).", True), 413
+            raw = upload.read(100 * 1024 * 1024 + 1)
+            if len(raw) > 100 * 1024 * 1024:
+                return _page("Plugin upload is too large (maximum 100 MB).", True), 413
 
             manifest = None
             package_instructions = []
@@ -171,8 +171,8 @@ def register_admin_panel(app):
                     if len(members) > 200:
                         return _page("Plugin ZIP contains too many files (maximum 200).", True), 400
                     total_uncompressed = sum(item.file_size for item in members)
-                    if total_uncompressed > 2 * 1024 * 1024:
-                        return _page("Plugin ZIP expands beyond the 2 MB safety limit.", True), 413
+                    if total_uncompressed > 100 * 1024 * 1024:
+                        return _page("Plugin ZIP expands beyond the 100 MB safety limit.", True), 413
 
                     manifest_names = (
                         "plugin.json", "ai-plugin.json", "manifest.json",
