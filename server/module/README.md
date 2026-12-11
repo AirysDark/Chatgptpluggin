@@ -1,7 +1,7 @@
-# Local model directory
+# Local model configuration
 
-Place local model files in this directory on the server. The admin panel's **AI module → Local** option scans this folder and lists files ending in `.gguf`, `.bin`, `.model`, or `.safetensors`.
+**Do not load GGUF models in this Chatgptpluggin server.** The AI module option **AI-Server (uses its saved model settings)** forwards chat to the existing AI-Server at `https://ai-server.ddns.net`.
 
-Local inference currently supports **GGUF** files only, using `llama-cpp-python`. Install the optional dependency from `server/requirements-local.txt` in the server's virtual environment. Select the `.gguf` filename in the admin panel and save. The model file itself is not stored in Git; upload/copy it to this directory on the deployed host.
+To use local inference, configure the local model and provider in AI-Server's own settings. Chatgptpluggin then forwards each message to `POST /api/pupii/chat` and preserves the returned AI-Server conversation ID between requests.
 
-For constrained hosts such as PythonAnywhere, confirm available RAM, CPU time, and whether the native runtime can be installed before relying on local inference.
+The legacy local-model loader remains only for compatibility with older deployments; the current AI-Server module does not invoke it. No GGUF model file needs to be uploaded to this directory, and `llama-cpp-python` is not required for this setup.
