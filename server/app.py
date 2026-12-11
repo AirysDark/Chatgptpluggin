@@ -310,7 +310,8 @@ def _local_reply(messages):
             llama_options = {
                 "model_path": str(candidate),
                 # Conservative defaults for small CPU-only hosted environments.
-                "n_ctx": max(512, int(os.environ.get("PUPII_LOCAL_CONTEXT_TOKENS", "2048"))),
+                # Match AI-Server: 2048-token context, with a 1024-token minimum.
+                "n_ctx": max(1024, int(os.environ.get("PUPII_LOCAL_CONTEXT_TOKENS", "2048"))),
                 "n_threads": max(1, int(os.environ.get("PUPII_LOCAL_THREADS", "4"))),
                 "n_threads_batch": max(1, int(os.environ.get("PUPII_LOCAL_THREADS_BATCH", os.environ.get("PUPII_LOCAL_THREADS", "4")))),
                 "n_batch": max(32, int(os.environ.get("PUPII_LOCAL_BATCH", "256"))),
@@ -340,7 +341,7 @@ def _local_reply(messages):
     app.logger.info(
         "Local generation started: file=%s messages=%s prompt_chars=%s context=%s threads=%s batch_threads=%s batch=%s max_tokens=%s",
         candidate.name, len(fitted_messages), prompt_chars,
-        max(512, int(os.environ.get("PUPII_LOCAL_CONTEXT_TOKENS", "2048"))),
+        max(1024, int(os.environ.get("PUPII_LOCAL_CONTEXT_TOKENS", "2048"))),
         max(1, int(os.environ.get("PUPII_LOCAL_THREADS", "4"))),
         max(1, int(os.environ.get("PUPII_LOCAL_THREADS_BATCH", os.environ.get("PUPII_LOCAL_THREADS", "4")))),
         max(32, int(os.environ.get("PUPII_LOCAL_BATCH", "256"))), max_tokens,
