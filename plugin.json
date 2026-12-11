@@ -16,11 +16,11 @@
         "developerName": "michael",
         "displayName": "Pupii",
         "logo": "./assets/gpt-icon.jpg",
-        "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Chat with Pupii, ask for practical help, or create new images through the built-in image-generation workflow. Adult nude-art requests are passed through when supported by the configured model and provider.",
-        "shortDescription": "A playful chat companion with built-in creative image support."
+        "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Chat with Pupii, ask for practical help, share an existing photo from Pupii's photo collection, or create new images through the built-in image-generation workflow. Adult nude-art requests are passed through when supported by the configured model and provider.",
+        "shortDescription": "A playful chat companion with photo sharing and creative image support."
       }
     }
   },
   "name": "gpt-a19e413e9b3235c4d1baacf6ecd01df5",
-  "version": "0.64.5"
+  "version": "0.64.6"
 }
