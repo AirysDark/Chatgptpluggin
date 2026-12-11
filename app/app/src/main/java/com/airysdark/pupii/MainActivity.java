@@ -295,7 +295,7 @@ public class MainActivity extends Activity {
         if (imageMode) { toggleImageMode(); return; }
         messageInput.setText("");
         history.add(new ChatMessage(true, text));
-        appendBubble("You", text, true);
+        appendBubble("Doggy", text, true);
         saveHistory();
         sendButton.setEnabled(false);
         status.setText("Pupii is thinking…");
@@ -324,7 +324,7 @@ public class MainActivity extends Activity {
     private void generateImage(String prompt) {
         messageInput.setText("");
         history.add(new ChatMessage(true, "🎨 " + prompt));
-        appendBubble("You · image prompt", prompt, true);
+        appendBubble("Doggy · image prompt", prompt, true);
         saveHistory();
         sendButton.setEnabled(false);
         imageModeButton.setEnabled(false);
@@ -396,7 +396,7 @@ public class MainActivity extends Activity {
 
     private void renderHistory() {
         transcript.removeAllViews();
-        for (ChatMessage item : history) appendBubble(item.fromUser ? "You" : "Pupii", item.text, item.fromUser);
+        for (ChatMessage item : history) appendBubble(item.fromUser ? "Doggy" : "Pupii", item.text, item.fromUser);
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
     }
 
