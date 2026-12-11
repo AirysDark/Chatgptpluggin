@@ -102,6 +102,9 @@ final class AIServerChatClient {
             throw new IllegalStateException("The AI Server did not create a conversation: "
                     + newChat.optString("error", "missing conversation_id"));
         }
+        // AI-Server /chat requires the active AI_chat cookie; /api/chats/new
+        // returns the ID but does not set that cookie for native clients.
+        cookies.put("AI_chat", conversationId);
     }
 
     private String resolveImageUrl(String path) {
