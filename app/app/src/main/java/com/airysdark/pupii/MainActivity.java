@@ -249,7 +249,7 @@ public class MainActivity extends Activity {
                             .putInt("image_backend", backend.getSelectedItemPosition())
                             .putInt("image_size", size.getSelectedItemPosition())
                             .apply();
-                    status.setText(rememberPassword ? "Settings saved. Pupii AI Server will be used automatically; password is encrypted on this device." : "Settings saved. AI Server password will only remain in memory until the app closes.");
+                    status.setText(rememberPassword && !aiServerPasswordInMemory.isEmpty() ? "Settings saved. Pupii AI Server will be used automatically; password is encrypted on this device." : "Settings saved. Enter the AI Server password to enable automatic login.");
                 })
                 .show();
     }
