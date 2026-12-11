@@ -84,8 +84,11 @@ final class PluginPackageManager {
                         bytes.write(buffer, 0, read);
                     }
                     String text = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
-                    if (isManifest && manifestBytes == null) manifestBytes = bytes.toByteArray();
-                    else if (isSkill && skillTexts.size() < 20) {
+                    if (isManifest && (path.equals("plugin.json") || manifestBytes == null)) {
+                        // Prefer the package-root manifest over any nested example manifest.
+                        if (path.equals("plugin.json")) manifestBytes = bytes.toByteArray();
+                        else if (manifestBytes == null) manifestBytes = bytes.toByteArray();
+                    } else if (isSkill && skillTexts.size() < 20) {
                         skillTexts.add("### " + path + "\n" + text);
                     }
                 }
