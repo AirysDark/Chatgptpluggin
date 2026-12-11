@@ -1,6 +1,10 @@
 # Pupii Server (PythonAnywhere)
 
-A standalone Flask backend for the native Pupii Android app in ../app/. It lives in this repository and does not modify or depend on the separate AirysDark/AI-Server project.
+A standalone Flask backend and browser-based admin panel for the native Pupii Android app in ../app/. It lives in this repository and does not modify or depend on the separate AirysDark/AI-Server project.
+
+Open the server root URL (`/`) for the admin website. On a fresh database, sign in with `admin` / `admin`; the first login forces you to set a new password of at least 12 characters before accessing settings. The admin account and settings persist in SQLite. Change the default password immediately and keep the panel private.
+
+The panel lets you select an OpenAI-compatible provider preset (OpenAI, Ollama, LM Studio, or custom), set the model/base URL/API key, edit system instructions, and upload a plugin manifest JSON or paste plugin instructions. Imported plugin manifests are stored as metadata/instructions only; this does **not** execute the plugin's API or give the model tools. Ollama/LM Studio presets work only if that service is reachable from the server host; `127.0.0.1` on PythonAnywhere refers to PythonAnywhere, not your phone or home computer.
 
 It implements the legacy-style session endpoints the Android client currently calls:
 
@@ -72,7 +76,7 @@ The SQLite database is placed outside the code directory so it survives code upd
 {"ok":true,"service":"pupii-server"}
 ~~~
 
-3. Check that login is configured and the provider key is valid before testing chat. Do not put provider keys in a URL or share them in screenshots/logs.
+3. Open the website root URL, sign in with `admin` / `admin`, and immediately change the password when prompted. In **AI module**, select your provider, set its base URL/model, and enter its API key. Save settings, then test chat. Do not put provider keys in a URL or share them in screenshots/logs.
 
 PythonAnywhere free accounts may restrict outbound Internet access and/or the providers they can reach. If the provider call fails, check your account's current outbound-access rules and the Web tab's error log. The server returns a short provider error instead of exposing raw provider response bodies.
 
@@ -104,7 +108,7 @@ Save settings, return to chat, and send a message. The Android client will sign 
 
 - Session tokens are random, stored in SQLite as SHA-256 hashes, and expire after 30 days.
 - AI_session and AI_chat cookies are HttpOnly and SameSite=Lax; cookies are marked Secure when the request is HTTPS (including the common forwarded-protocol header).
-- Provider keys and login credentials must only be configured on the host, never committed here.
+- Provider keys and login credentials must only be configured on the host, never committed here. Website-stored provider keys are persisted in the private SQLite database; restrict access to the data directory and use HTTPS.
 - Chat transcripts are stored in the SQLite database under PUPII_DATA_DIR. Protect that directory and back it up privately if you need backups.
 - This initial version is designed for one private app login, not a public multi-user service. Do not share the URL as an open public chatbot without adding per-user accounts, abuse controls, request limits, and operational monitoring.
 - Use only a provider/model whose terms and content policies fit your intended use.
