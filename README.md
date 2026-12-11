@@ -106,4 +106,4 @@ An isolated Python client and setup notes are in [`integration/`](integration/RE
 
 ## Standalone Android app
 
-The separate Android Studio project is in [`app/`](app/README.md). It includes a floating chat bubble, a native chat screen, local chat history, and configurable OpenAI-compatible API settings. See the [app README](app/README.md) for build instructions and limitations. GitHub Actions builds a debug APK when app files change; the artifact is named `pupii-debug-apk`.
+The separate Android Studio project is in [`app/`](app/README.md). It includes a floating chat bubble, a native chat screen, local chat history, and uses `https://ai-server.ddns.net/` as its default chat backend through the server's native session API. An optional OpenAI-compatible backend and separate image-generation providers remain configurable. See the [app README](app/README.md) for build instructions and limitations. GitHub Actions builds a debug APK when app files change; the artifact is named `pupii-debug-apk`.
