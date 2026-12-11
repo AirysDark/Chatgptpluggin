@@ -23,7 +23,11 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions uploads 
 
 ## Chat setup
 
-Open **Settings** in the chat screen and enter a chat API base URL, model, and API key. The default base URL is `https://api.openai.com`; the client appends `/v1/chat/completions`. Compatible providers may use another base URL. API usage is billed by the provider and is separate from a ChatGPT subscription. For production use, consider an authenticated backend rather than distributing long-lived provider keys in a mobile client.
+The default chat backend is the Pupii AI Server at `https://ai-server.ddns.net/`. Open **Settings** and enter your AI Server account email and password. The Android client logs in through the server's existing session API, selects a configured AI profile, creates a conversation, and sends messages to `POST /chat`. The server session cookie and password are kept in memory only; credentials are not written to app preferences. The app uses the server's reply and any returned existing-photo path, showing photos inline with a direct-link fallback.
+
+The optional **OpenAI-compatible API** backend remains available in Settings for providers that implement `/v1/chat/completions`. Its API key is also held in memory only. This is separate from a ChatGPT subscription.
+
+**Image generation is configured separately.** The AI Server's dedicated image-generation/editing endpoint has not been verified, so the app's Image mode still uses the separately configured hosted Images API or Stable Diffusion WebUI/Forge backend. Asking the AI Server chat to send an existing photo can work through its normal `/chat` response when automatic images and photo assets are configured on the server.
 
 ## Image generation in chat
 
