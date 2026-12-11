@@ -226,6 +226,7 @@ def _provider_reply(messages):
         raise RuntimeError("The AI provider returned an empty response.")
     return answer
 
+@app.post("/api/pupii/chat")
 @app.post("/chat")
 def chat():
     # App chat is intentionally unauthenticated as requested; protect this endpoint with host-level controls if public.
