@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
     private Button sendButton, imageModeButton;
     private String systemPrompt = "You are Pupii, a helpful and playful assistant. Be concise and honest.";
     private String apiKeyInMemory = "";
-    private String aiServerEmailInMemory = "";
+    private String aiServerEmailInMemory = "pupii1986x2@gmail.com";
     private String aiServerPasswordInMemory = "";
     private AIServerChatClient aiServerClient;
     private boolean imageMode = false;
@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
         chatBackend.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, chatBackends));
         chatBackend.setSelection(prefs.getInt("chat_backend", 0));
         EditText serverUrl = field("AI Server URL", prefs.getString("server_url", "https://ai-server.ddns.net"));
-        EditText serverEmail = field("AI Server account email", aiServerEmailInMemory);
+        EditText serverEmail = field("AI Server account email", aiServerEmailInMemory.isEmpty() ? "pupii1986x2@gmail.com" : aiServerEmailInMemory);
         EditText serverPassword = field("AI Server password (session only)", aiServerPasswordInMemory);
         serverPassword.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         EditText endpoint = field("OpenAI-compatible chat API base URL", prefs.getString("endpoint", "https://api.openai.com"));
