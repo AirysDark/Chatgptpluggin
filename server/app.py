@@ -1,6 +1,6 @@
 """Small, persistent Pupii chat API designed for PythonAnywhere WSGI hosting."""
 from __future__ import annotations
-import hashlib, hmac, json, os, secrets, sqlite3, time, urllib.error, urllib.request, logging
+import hashlib, hmac, json, os, secrets, sqlite3, time, urllib.error, urllib.request, logging, threading
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from flask import Flask, g, jsonify, make_response, request
@@ -252,6 +252,9 @@ def open_chat():
     return response
 
 _LOCAL_MODEL_CACHE = {"path": None, "mtime": None, "size": None, "instance": None}
+# llama.cpp instances are not safe for overlapping generation calls. This lock also
+# prevents concurrent first requests from loading duplicate copies in one worker.
+_LOCAL_MODEL_LOCK = threading.RLock()
 
 def _fit_local_messages(messages, llama, max_tokens):
     """Trim a chat prompt to fit the selected GGUF model's context window."""
@@ -263,13 +266,25 @@ def _fit_local_messages(messages, llama, max_tokens):
     # Leave room for template overhead and the generated answer.
     budget = max(128, context_size - max(1, int(max_tokens)) - 96)
 
+    # Tokenise each distinct content string at most once during fitting. The old
+    # total_tokens() loop repeatedly tokenised unchanged messages on every trim pass.
+    token_cache = {}
+
+    def tokens_for(content):
+        if content not in token_cache:
+            try:
+                token_cache[content] = llama.tokenize(content.encode("utf-8"), add_bos=False)
+            except (TypeError, AttributeError):
+                token_cache[content] = None
+        return token_cache[content]
+
     def token_count(message):
         content = str(message.get("content", ""))
-        try:
-            return len(llama.tokenize(content.encode("utf-8"), add_bos=False)) + 8
-        except (TypeError, AttributeError):
+        tokens = tokens_for(content)
+        if tokens is None:
             # Fallback estimate for unusual llama-cpp-python versions.
             return max(1, len(content) // 3) + 8
+        return len(tokens) + 8
 
     def total_tokens():
         return sum(token_count(message) for message in fitted)
@@ -326,7 +341,7 @@ def _compact_local_messages(messages):
     ]
 
 
-def _local_reply(messages):
+def _local_reply_unlocked(messages):
     """Run a GGUF model stored under server/module using llama-cpp-python."""
     from webpanel import get_provider_settings
     selected = str(get_provider_settings().get("model", "")).strip()
@@ -370,7 +385,7 @@ def _local_reply(messages):
         app.logger.info("Local model load completed: file=%s elapsed_seconds=%.2f",
                         candidate.name, time.monotonic() - load_started)
     # Match the compact CPU-hosted inference defaults used by AI-Server.
-    max_tokens = max(8, int(os.environ.get("PUPII_LOCAL_MAX_TOKENS", "32")))
+    max_tokens = max(8, int(os.environ.get("PUPII_LOCAL_MAX_TOKENS", "64")))
     fitted_messages = _compact_local_messages(messages)
     fitted_messages = _fit_local_messages(fitted_messages, cache["instance"], max_tokens)
     prompt_chars = sum(len(str(message.get("content", ""))) for message in fitted_messages)
@@ -416,8 +431,16 @@ def _local_reply(messages):
                                     candidate.name, first_text_at - generation_started)
                 answer_parts.append(content)
         answer = "".join(answer_parts)
-        app.logger.info("Local generation completed: file=%s elapsed_seconds=%.2f output_chars=%s",
-                        candidate.name, time.monotonic() - generation_started, len(answer))
+        elapsed = time.monotonic() - generation_started
+        try:
+            output_tokens = len(cache["instance"].tokenize(answer.encode("utf-8"), add_bos=False))
+        except (TypeError, AttributeError, UnicodeError):
+            output_tokens = 0
+        tokens_per_second = output_tokens / elapsed if elapsed > 0 and output_tokens else 0.0
+        app.logger.info(
+            "Local generation completed: file=%s elapsed_seconds=%.2f output_chars=%s output_tokens=%s tokens_per_second=%.2f",
+            candidate.name, elapsed, len(answer), output_tokens, tokens_per_second,
+        )
     except Exception as exc:
         app.logger.exception("Local model generation failed for %s (%s: %s)", candidate.name, type(exc).__name__, exc)
         # Surface a bounded diagnostic so the Android app can show the actual cause.
@@ -430,6 +453,12 @@ def _local_reply(messages):
     if not answer:
         raise RuntimeError("The local model returned an empty response.")
     return answer
+
+
+def _local_reply(messages):
+    """Serialize local model load/inference to bound per-worker RAM and CPU contention."""
+    with _LOCAL_MODEL_LOCK:
+        return _local_reply_unlocked(messages)
 
 
 def _ai_server_reply(messages):
