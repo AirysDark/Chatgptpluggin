@@ -349,18 +349,35 @@ def _fit_local_messages(messages, llama, max_tokens):
 
 
 def _compact_local_messages(messages):
-    """Mirror AI-Server's compact system + current-user prompt for local GGUF inference."""
+    """Keep recent conversational context for local GGUF inference without bloating the prompt."""
     prompt_limit = max(800, int(os.environ.get("PUPII_LOCAL_PROMPT_CHARS", "1800")))
+    history_limit = max(2, min(10, int(os.environ.get("PUPII_LOCAL_HISTORY_MESSAGES", "6"))))
+    history_chars = max(1200, int(os.environ.get("PUPII_LOCAL_HISTORY_CHARS", "3000")))
     valid = [dict(message) for message in messages if isinstance(message, dict)]
     system = next((str(m.get("content", "")) for m in valid if m.get("role") == "system"), "")
-    user_messages = [m for m in valid if m.get("role") == "user"]
-    latest_user = str(user_messages[-1].get("content", "")) if user_messages else ""
-    user_prompt = latest_user.strip()[:1000]
-    user_prompt += " Reply naturally and briefly."
-    return [
-        {"role": "system", "content": system[:prompt_limit]},
-        {"role": "user", "content": user_prompt[:1200]},
-    ]
+    conversation = [m for m in valid if m.get("role") in ("user", "assistant")]
+    conversation = conversation[-history_limit:]
+    # Bound conversation text from the oldest end first, always preserving the latest user request.
+    compacted = []
+    remaining = history_chars
+    for message in reversed(conversation):
+        content = str(message.get("content", "")).strip()
+        allowance = min(1200, remaining)
+        if allowance <= 0:
+            break
+        if len(content) > allowance:
+            content = content[-allowance:]
+        compacted.append({"role": message["role"], "content": content})
+        remaining -= len(content)
+    compacted.reverse()
+    if not compacted or compacted[-1]["role"] != "user":
+        latest_user = next((str(m.get("content", "")) for m in reversed(conversation)
+                            if m.get("role") == "user"), "")
+        compacted.append({"role": "user", "content": latest_user[-1200:]})
+    # Keep anti-repetition guidance even when the configurable prompt is truncated.
+    system_text = system[:prompt_limit].rstrip()
+    system_text += "\\n\\nRESPONSE VARIETY: Answer the latest user message specifically. Do not reuse a previous answer or generic template when the question has changed. Avoid repeating points already covered; use recent conversation for context and add new, relevant information."
+    return [{"role": "system", "content": system_text}] + compacted
 
 
 def _local_reply_unlocked(messages):
@@ -407,7 +424,7 @@ def _local_reply_unlocked(messages):
         app.logger.info("Local model load completed: file=%s elapsed_seconds=%.2f",
                         candidate.name, time.monotonic() - load_started)
     # Match the compact CPU-hosted inference defaults used by AI-Server.
-    max_tokens = max(8, int(os.environ.get("PUPII_LOCAL_MAX_TOKENS", "64")))
+    max_tokens = max(8, int(os.environ.get("PUPII_LOCAL_MAX_TOKENS", "96")))
     fitted_messages = _compact_local_messages(messages)
     fitted_messages = _fit_local_messages(fitted_messages, cache["instance"], max_tokens)
     prompt_chars = sum(len(str(message.get("content", ""))) for message in fitted_messages)
@@ -432,7 +449,7 @@ def _local_reply_unlocked(messages):
             max_tokens=max_tokens,
             temperature=float(os.environ.get("PUPII_LOCAL_TEMPERATURE", "0.75")),
             top_p=0.9,
-            repeat_penalty=1.12,
+            repeat_penalty=1.18,
             stream=True,
         )
         answer_parts = []
@@ -664,6 +681,7 @@ def chat():
     plugin_instructions = panel_settings["plugin_instructions"].strip()
     if plugin_instructions:
         prompt += "\n\nImported plugin instructions (reference text only; no external tools are enabled):\n" + plugin_instructions[:50000]
+    prompt += "\n\nRESPONSE VARIETY: Answer the latest message directly and specifically. Do not repeat a previous answer or reuse a generic template when the user asks something different. Use conversation history to avoid repeating points already covered."
     try:
         answer = _provider_reply([{"role": "system", "content": prompt}] + history)
     except RuntimeError as exc:
