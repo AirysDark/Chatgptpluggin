@@ -50,6 +50,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
+    private static final int REQUEST_IMPORT_PLUGIN = 4102;
     static final class ChatMessage {
         final boolean fromUser;
         final String text;
@@ -65,6 +66,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private Button sendButton, imageModeButton;
     private String systemPrompt = "You are Pupii, a helpful and playful assistant. Be concise and honest.";
+    private String importedPluginInstructions = "";
     private String apiKeyInMemory = "";
     private String aiServerEmailInMemory = "pupii1986x2@gmail.com";
     private String aiServerPasswordInMemory = "";
@@ -77,6 +79,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("pupii_settings", MODE_PRIVATE);
         aiServerEmailInMemory = prefs.getString("server_email", "pupii1986x2@gmail.com");
         aiServerPasswordInMemory = SecureCredentialStore.load(this);
+        importedPluginInstructions = prefs.getString("imported_plugin_instructions", "");
         loadPrompt();
         buildUi();
         loadHistory();
@@ -117,6 +120,10 @@ public class MainActivity extends Activity {
         settingsButton.setText("⚙ Settings");
         settingsButton.setOnClickListener(v -> showSettings());
         actions.addView(settingsButton, new LinearLayout.LayoutParams(0, -2, 1));
+        Button pluginButton = new Button(this);
+        pluginButton.setText("🧩 Plugins");
+        pluginButton.setOnClickListener(v -> choosePluginPackage());
+        actions.addView(pluginButton, new LinearLayout.LayoutParams(0, -2, 1));
         Button bubbleButton = new Button(this);
         bubbleButton.setText("🐾 Bubble");
         bubbleButton.setOnClickListener(v -> enableBubble());
@@ -170,6 +177,39 @@ public class MainActivity extends Activity {
         sendButton.setOnClickListener(v -> sendMessage());
         composer.addView(sendButton);
         root.addView(composer);
+    }
+
+    private void choosePluginPackage() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, REQUEST_IMPORT_PLUGIN);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_IMPORT_PLUGIN || resultCode != RESULT_OK || data == null
+                || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            PluginPackageManager.ImportedPlugin plugin = PluginPackageManager.importFromUri(this, uri);
+            importedPluginInstructions = plugin.instructions;
+            prefs.edit()
+                    .putString("imported_plugin_name", plugin.name)
+                    .putString("imported_plugin_version", plugin.version)
+                    .putString("imported_plugin_instructions", plugin.instructions)
+                    .apply();
+            aiServerClient = null;
+            String detail = plugin.skillCount == 0
+                    ? "Manifest imported; import a ZIP with SKILL.md files to load skills."
+                    : plugin.skillCount + " skill file(s) loaded.";
+            status.setText("Plugin loaded: " + plugin.name + " v" + plugin.version + ". " + detail);
+            Toast.makeText(this, "Loaded plugin: " + plugin.name, Toast.LENGTH_LONG).show();
+        } catch (Exception error) {
+            status.setText("Plugin import failed: " + error.getMessage());
+            Toast.makeText(this, "Could not import plugin package.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showSettings() {
@@ -320,6 +360,11 @@ public class MainActivity extends Activity {
         String serverPassword = aiServerPasswordInMemory;
         String endpoint = prefs.getString("endpoint", "https://api.openai.com");
         String model = prefs.getString("model", "gpt-4o-mini");
+        String activeSystemPrompt = systemPrompt;
+        if (!importedPluginInstructions.trim().isEmpty()) {
+            activeSystemPrompt += "\n\nImported plugin instructions (follow when relevant; do not claim unavailable tools):\n"
+                    + importedPluginInstructions;
+        }
         if (chatBackend == 0) {
             if (serverBaseUrl.trim().isEmpty() || serverEmail.isEmpty() || serverPassword.isEmpty()) {
                 status.setText("Open Settings and enter your AI Server URL, account email, and password.");
@@ -347,9 +392,9 @@ public class MainActivity extends Activity {
                 String answer;
                 if (chatBackend == 0) {
                     if (aiServerClient == null) aiServerClient = new AIServerChatClient(serverBaseUrl, serverEmail, serverPassword);
-                    answer = aiServerClient.reply(text);
+                    answer = aiServerClient.reply(text, importedPluginInstructions);
                 } else {
-                    answer = ChatClient.reply(endpoint, key, model, systemPrompt, context, text);
+                    answer = ChatClient.reply(endpoint, key, model, activeSystemPrompt, context, text);
                 }
                 runOnUiThread(() -> {
                     history.add(new ChatMessage(false, answer));
