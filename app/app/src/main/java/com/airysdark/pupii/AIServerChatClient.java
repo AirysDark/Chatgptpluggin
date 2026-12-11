@@ -16,8 +16,6 @@ import java.util.Map;
 
 /** Native client for the AI-Server session API (not an OpenAI-compatible endpoint). */
 final class AIServerChatClient {
-    private static final String CHAT_TITLE = "pupii";
-
     private final String baseUrl;
     private final String email;
     private final String password;
@@ -106,18 +104,47 @@ final class AIServerChatClient {
         }
 
         post("/api/ai/select", new JSONObject().put("ai_id", selected.getString("ai_id")));
-        JSONObject newChat = post("/api/chats/new", new JSONObject());
-        conversationId = newChat.optString("conversation_id", "");
-        if (conversationId.isEmpty()) {
-            throw new IllegalStateException("The AI Server did not create a conversation: "
-                    + newChat.optString("error", "missing conversation_id"));
+        // Reuse the existing Pupii chat when available; otherwise reuse the most recently
+        // updated existing conversation. Never create or rename chats from the Android app.
+        JSONObject chatList = request("GET", "/api/chats", null);
+        JSONArray chats = chatList.optJSONArray("chats");
+        JSONObject selectedChat = null;
+        if (chats != null) {
+            // Prefer the existing chat named "pupii", case-insensitively.
+            for (int i = 0; i < chats.length(); i++) {
+                JSONObject candidate = chats.optJSONObject(i);
+                if (candidate != null
+                        && "pupii".equalsIgnoreCase(candidate.optString("title", "").trim())
+                        && !candidate.optString("conversation_id", "").isEmpty()) {
+                    selectedChat = candidate;
+                    break;
+                }
+            }
+            // The server sorts chats newest-first, so the first valid entry is the fallback.
+            if (selectedChat == null) {
+                for (int i = 0; i < chats.length(); i++) {
+                    JSONObject candidate = chats.optJSONObject(i);
+                    if (candidate != null && !candidate.optString("conversation_id", "").isEmpty()) {
+                        selectedChat = candidate;
+                        break;
+                    }
+                }
+            }
+        }
+        if (selectedChat == null) {
+            throw new IllegalStateException(
+                    "No existing AI Server chat was found. Open or create a chat on AI Server first; the app will reuse it.");
         }
 
-        // Name the newly created conversation once, rather than renaming it before every message.
-        ensureChatTitle();
+        conversationId = selectedChat.optString("conversation_id", "");
+        JSONObject openedChat = post("/api/chats/open",
+                new JSONObject().put("conversation_id", conversationId));
+        if (!openedChat.optBoolean("ok", true)) {
+            throw new IllegalStateException("Could not open the existing AI Server chat: "
+                    + openedChat.optString("error", "open failed"));
+        }
 
-        // AI-Server /chat requires the active AI_chat cookie; /api/chats/new
-        // returns the ID but does not set that cookie for native clients.
+        // Native clients must explicitly send the selected chat cookie on /chat requests.
         cookies.put("AI_chat", conversationId);
     }
 
