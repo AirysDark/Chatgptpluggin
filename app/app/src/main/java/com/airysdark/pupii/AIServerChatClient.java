@@ -37,12 +37,11 @@ final class AIServerChatClient {
     }
 
     // The server rejects user-message payloads above 20,000 characters.
-    // Keep headroom for the plugin wrapper and JSON/API changes.
+    // Keep headroom for API changes.
     private static final int MAX_USER_MESSAGE_CHARS = 10_000;
-    private static final int MAX_PLUGIN_INSTRUCTIONS_CHARS = 8_000;
     private static final int MAX_SYSTEM_PROMPT_CHARS = 12_000;
 
-    synchronized String reply(String message, String systemPrompt, String pluginInstructions) throws Exception {
+    synchronized String reply(String message, String systemPrompt) throws Exception {
         if (message == null || message.trim().isEmpty()) {
             throw new IllegalArgumentException("Message cannot be empty.");
         }
@@ -53,16 +52,13 @@ final class AIServerChatClient {
         if (conversationId == null) initializeSession();
         String boundedSystemPrompt = systemPrompt == null ? "" : systemPrompt.trim();
         if (boundedSystemPrompt.length() > MAX_SYSTEM_PROMPT_CHARS) boundedSystemPrompt = boundedSystemPrompt.substring(0, MAX_SYSTEM_PROMPT_CHARS);
-        String boundedInstructions = pluginInstructions == null ? "" : pluginInstructions.trim();
-        if (boundedInstructions.length() > MAX_PLUGIN_INSTRUCTIONS_CHARS) boundedInstructions = boundedInstructions.substring(0, MAX_PLUGIN_INSTRUCTIONS_CHARS);
         // Keep user text clean; the server applies these fields as instructions.
         // This dedicated endpoint is designed for the native app and does not
         // require an AI_session cookie or an interactive account login.
         JSONObject result = post("/api/pupii/chat", new JSONObject()
                 .put("message", submittedMessage)
                 .put("conversation_id", conversationId)
-                .put("system_prompt", boundedSystemPrompt)
-                .put("plugin_instructions", boundedInstructions));
+                .put("system_prompt", boundedSystemPrompt));
         String answer = result.optString("reply", "").trim();
         if (answer.isEmpty()) answer = "The AI Server returned an empty reply.";
         String imagePath = result.optString("image", "");
