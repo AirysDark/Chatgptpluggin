@@ -6,8 +6,9 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.PixelFormat;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -16,12 +17,14 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.WindowManager;
-import android.widget.TextView;
+import android.widget.ImageView;
+
+import java.io.InputStream;
 
 public class FloatingBubbleService extends Service {
     private static final String CHANNEL_ID = "pupii_bubble";
     private WindowManager windowManager;
-    private TextView bubble;
+    private ImageView bubble
     private WindowManager.LayoutParams params;
 
     @Override public void onCreate() {
@@ -45,11 +48,27 @@ public class FloatingBubbleService extends Service {
             return;
         }
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-        bubble = new TextView(this);
-        bubble.setText("🐾");
-        bubble.setTextSize(26);
-        bubble.setTypeface(Typeface.DEFAULT_BOLD);
-        bubble.setGravity(Gravity.CENTER);
+        bubble = new ImageView(this);
+        bubble.setContentDescription("Pupii");
+        bubble.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        bubble.setClipToOutline(true);
+        try (InputStream boundsStream = getAssets().open("gpt-icon.jpg")) {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeStream(boundsStream, null, bounds);
+            int sampleSize = 1;
+            while (bounds.outWidth / sampleSize > 160 || bounds.outHeight / sampleSize > 160) {
+                sampleSize *= 2;
+            }
+            try (InputStream imageStream = getAssets().open("gpt-icon.jpg")) {
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inSampleSize = sampleSize;
+                Bitmap icon = BitmapFactory.decodeStream(imageStream, null, options);
+                if (icon != null) bubble.setImageBitmap(icon);
+            }
+        } catch (Exception ignored) {
+            // Keep the bubble service usable if the optional icon asset is unavailable.
+        }
         GradientDrawable background = new GradientDrawable();
         background.setColor(0xFF7C4DFF);
         background.setShape(GradientDrawable.OVAL);
