@@ -23,11 +23,13 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions uploads 
 
 ## Chat setup
 
-The default chat backend is the Pupii AI Server at `https://ai-server.ddns.net/`; the app selects this backend automatically on a fresh install. The client checks `/api/health`, then sends messages to `/api/pupii/chat` and reuses the returned conversation ID. This dedicated endpoint does not require an app email, password, or login cookie. **The app does not download, install, or run Llama or any GGUF model.** Model inference happens on the configured server; provider/model configuration and any provider API key stay server-side. Existing-photo paths returned by the server can be shown inline with a direct-link fallback. The server's private PythonAnywhere WSGI configuration must set `PUPII_APP_USER_ID` and `PUPII_APP_AI_ID` to the intended existing account and Pupii AI profile IDs; see the [AI Server deployment instructions](https://github.com/AirysDark/AI-Server#native-pupii-android-app-no-login).
+The default chat backend is the Pupii server at `https://ai-server.ddns.net/`; the app selects this backend automatically on a fresh install. The client checks `/api/health`, then sends messages to `/api/pupii/chat` and reuses the returned conversation ID. This endpoint does not require an app email, password, or login cookie. **The app does not download, install, or run Llama or any GGUF model.** Model inference happens on the configured server; provider/model configuration and any provider API key stay server-side.
 
-The optional **OpenAI-compatible API** backend remains available in Settings for providers that implement `/v1/chat/completions`. Its API key is also held in memory only. This is separate from a ChatGPT subscription.
+The URL configured under **Pupii > Settings > AI Server URL** must point to the host running this repository's `server/app.py`. The root URL (`/`) opens the separate browser admin panel and may ask for its admin username/password; that is not an Android chat login. If the app asks for credentials, verify that **Chat backend** is set to **AI Server** and that the URL is the intended server. A GET request to `/api/pupii/chat` should return HTTP 405 because the route accepts POST; HTTP 404 suggests a stale or different deployment.
 
-**Image generation is configured separately.** The AI Server's dedicated image-generation/editing endpoint has not been verified, so the app's Image mode still uses the separately configured hosted Images API or Stable Diffusion WebUI/Forge backend. Asking the AI Server chat to send an existing photo can work through its normal `/chat` response when automatic images and photo assets are configured on the server.
+The optional **OpenAI-compatible API** backend remains available in Settings for providers that implement `/v1/chat/completions`. Its API key is held in memory only. This is separate from a ChatGPT subscription.
+
+**Image generation is configured separately.** This server's chat endpoint does not implement image generation or plugin tool execution, so the app's Image mode still uses the separately configured hosted Images API or Stable Diffusion WebUI/Forge backend.
 
 ## Importing plugin packages
 
