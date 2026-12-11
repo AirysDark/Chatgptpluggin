@@ -1,6 +1,6 @@
 """Small admin website for configuring the private Pupii server."""
 from __future__ import annotations
-import hashlib, hmac, json, os, secrets, sqlite3, time
+import hashlib, hmac, json, os, secrets, sqlite3, time, io, zipfile
 from pathlib import Path
 from functools import wraps
 from flask import request, jsonify, redirect, render_template_string, make_response, session, url_for
@@ -24,7 +24,7 @@ HTML = r'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name
 {% elif must_change %}<section class="card" style="max-width:520px;margin:6vh auto"><span class="pill">FIRST LOGIN SETUP</span><h2 style="margin-top:12px">Change your default password</h2><p class="muted">The default login is only for initial setup. Choose a new password (at least 12 characters) to continue.</p><form method="post" action="/admin/change-password"><label class="field"><span>New password</span><input type="password" name="password" minlength="12" autocomplete="new-password" required></label><label class="field"><span>Confirm new password</span><input type="password" name="confirm" minlength="12" autocomplete="new-password" required></label><button>Set password and continue</button></form></section>
 {% else %}<div class="row"><div><span class="pill">ADMINISTRATOR</span><p class="muted">Configure chat provider, local modules, and plugin instructions.</p></div><div class="muted small">{{username}}</div></div>
 <section class="card"><h2>AI module</h2><form method="post" action="/admin/settings"><div class="grid"><label class="field"><span>Selected module</span><select name="module" id="module" onchange="moduleChanged()">{% for key,mod in modules.items() %}<option value="{{key}}" {{'selected' if settings.module==key else ''}}>{{mod.label}}</option>{% endfor %}</select></label><label class="field"><span>Model name</span><input name="model" id="model" value="{{settings.model}}" required></label></div><p class="muted small module-hint" id="moduleHint"></p><label class="field"><span>API base URL</span><input name="base_url" id="base_url" value="{{settings.base_url}}" placeholder="https://provider.example/v1" required></label><label class="field"><span>API key (leave blank to keep current)</span><input type="password" name="api_key" autocomplete="new-password" placeholder="{{'Configured — saved securely on this server' if settings.api_key else 'Paste provider key here'}}"></label><label class="field"><span>System instructions / personality</span><textarea name="system_prompt">{{settings.system_prompt}}</textarea></label><button type="submit">Save AI settings</button></form></section>
-<section class="card"><h2>Load ChatGPT plugin</h2><p class="muted">Import a plugin manifest JSON file or paste plugin instructions. This stores its name, description, and instructions for the selected AI. It does not automatically execute external plugin APIs or grant tools.</p><form method="post" action="/admin/plugin" enctype="multipart/form-data"><label class="field"><span>Plugin manifest (.json, optional)</span><input type="file" name="manifest" accept=".json,application/json"></label><label class="field"><span>Plugin instructions / description</span><textarea name="instructions" placeholder="Paste the plugin's instructions or description here...">{{settings.plugin_instructions}}</textarea></label><label class="field"><span>Plugin name (optional)</span><input name="plugin_name" value="{{settings.plugin_name}}" placeholder="Imported plugin"></label><div class="row"><button type="submit">Save plugin</button>{% if settings.plugin_name %}<span class="pill">Loaded: {{settings.plugin_name}}</span>{% else %}<span class="muted small">No plugin loaded yet</span>{% endif %}</div></form></section>
+<section class="card"><h2>Load ChatGPT plugin</h2><p class="muted">Upload a plugin package (.zip), a standalone manifest (.json), or paste plugin instructions. ZIP imports read supported manifest and instruction files without extracting the archive. Importing does not automatically execute external plugin APIs or grant tools.</p><form method="post" action="/admin/plugin" enctype="multipart/form-data"><label class="field"><span>Plugin package (.zip) or manifest (.json, optional)</span><input type="file" name="plugin_file" accept=".zip,application/zip,.json,application/json"></label><label class="field"><span>Plugin instructions / description</span><textarea name="instructions" placeholder="Paste the plugin's instructions or description here...">{{settings.plugin_instructions}}</textarea></label><label class="field"><span>Plugin name (optional)</span><input name="plugin_name" value="{{settings.plugin_name}}" placeholder="Imported plugin"></label><div class="row"><button type="submit">Save plugin</button>{% if settings.plugin_name %}<span class="pill">Loaded: {{settings.plugin_name}}</span>{% else %}<span class="muted small">No plugin loaded yet</span>{% endif %}</div></form></section>
 <section class="card"><h2>Server status</h2><div class="grid"><div><span class="muted small">Chat API</span><p><span class="pill">/chat</span></p></div><div><span class="muted small">Data storage</span><p>SQLite · persistent</p></div><div><span class="muted small">Provider key</span><p>{{'Configured' if settings.api_key else 'Not configured'}}</p></div></div><p class="muted small">Local modules run on the machine hosting this server. A PythonAnywhere server cannot access a model running only on your phone or home PC at 127.0.0.1.</p></section>
 {% endif %}</main><script>const modules={{ modules|tojson }};function moduleChanged(){const k=document.getElementById('module').value,m=modules[k];document.getElementById('moduleHint').textContent=m.hint;if(k!=='custom'){document.getElementById('base_url').value=m.base_url;document.getElementById('model').value=m.model;}}if(document.getElementById('module'))moduleChanged();</script></body></html>'''
 
@@ -150,21 +150,93 @@ def register_admin_panel(app):
         user = _admin()
         if not user: return redirect("/")
         if user["must_change"]: return _page("Change your default password first.", True), 403
+
         instructions = request.form.get("instructions", "").strip()
         name = request.form.get("plugin_name", "").strip()
-        upload = request.files.get("manifest")
+        upload = request.files.get("plugin_file") or request.files.get("manifest")
         if upload and upload.filename:
-            if not upload.filename.lower().endswith(".json"): return _page("Plugin manifest must be a JSON file.", True), 400
-            raw = upload.read(1024*1024+1)
-            if len(raw)>1024*1024: return _page("Manifest is too large (maximum 1 MB).", True), 413
-            try: manifest=json.loads(raw.decode("utf-8"))
-            except (ValueError,UnicodeDecodeError): return _page("Could not parse plugin manifest JSON.", True), 400
-            if not isinstance(manifest,dict): return _page("Plugin manifest must be a JSON object.", True), 400
-            info=manifest.get("info",{}) if isinstance(manifest.get("info",{}),dict) else {}
-            name = name or str(info.get("title") or manifest.get("name") or upload.filename)
-            description = str(info.get("description") or manifest.get("description") or "")
-            instructions = (instructions + "\n\n" if instructions else "") + "Imported plugin: " + name + "\nDescription: " + description + "\nManifest metadata (not executable tools):\n" + json.dumps(manifest, ensure_ascii=False)[:50000]
-        if not instructions and not name: return _page("Choose a manifest or enter plugin instructions.", True), 400
-        _save({"plugin_name":name or "Imported plugin","plugin_instructions":instructions})
-        return _page("Plugin instructions saved. Tool/API execution is not enabled by importing a manifest.")
+            filename = upload.filename.lower()
+            raw = upload.read(5 * 1024 * 1024 + 1)
+            if len(raw) > 5 * 1024 * 1024:
+                return _page("Plugin upload is too large (maximum 5 MB).", True), 413
+
+            manifest = None
+            package_instructions = []
+            metadata_parts = []
+
+            if filename.endswith(".zip"):
+                try:
+                    archive = zipfile.ZipFile(io.BytesIO(raw))
+                    members = [item for item in archive.infolist() if not item.is_dir()]
+                    if len(members) > 200:
+                        return _page("Plugin ZIP contains too many files (maximum 200).", True), 400
+                    total_uncompressed = sum(item.file_size for item in members)
+                    if total_uncompressed > 2 * 1024 * 1024:
+                        return _page("Plugin ZIP expands beyond the 2 MB safety limit.", True), 413
+
+                    manifest_names = (
+                        "plugin.json", "ai-plugin.json", "manifest.json",
+                        ".well-known/ai-plugin.json"
+                    )
+                    instruction_names = (
+                        "instructions.md", "plugin-instructions.md",
+                        "plugin_instructions.txt", "skill.md", "system-prompt.md"
+                    )
+                    for item in members:
+                        # Never extract files to disk; only read selected small files.
+                        normalized = item.filename.replace("\\", "/").lstrip("./").lower()
+                        base = normalized.rsplit("/", 1)[-1]
+                        if item.file_size > 512 * 1024:
+                            continue
+                        if normalized in manifest_names or base in ("plugin.json", "ai-plugin.json", "manifest.json"):
+                            try:
+                                parsed = json.loads(archive.read(item).decode("utf-8-sig"))
+                                if isinstance(parsed, dict) and manifest is None:
+                                    manifest = parsed
+                                    metadata_parts.append("Manifest file: " + item.filename)
+                            except (ValueError, UnicodeDecodeError):
+                                continue
+                        elif base in instruction_names or base in ("readme.md", "instructions.txt"):
+                            try:
+                                content = archive.read(item).decode("utf-8-sig").strip()
+                            except UnicodeDecodeError:
+                                continue
+                            if content:
+                                package_instructions.append("File: " + item.filename + "\n" + content[:20000])
+
+                    archive.close()
+                except (zipfile.BadZipFile, OSError, RuntimeError, ValueError):
+                    return _page("Could not read this ZIP. Upload a valid plugin package.", True), 400
+                if manifest is None and not package_instructions and not instructions and not name:
+                    return _page("No supported plugin manifest or instruction file was found in the ZIP.", True), 400
+
+            elif filename.endswith(".json"):
+                try:
+                    manifest = json.loads(raw.decode("utf-8-sig"))
+                except (ValueError, UnicodeDecodeError):
+                    return _page("Could not parse plugin manifest JSON.", True), 400
+                if not isinstance(manifest, dict):
+                    return _page("Plugin manifest must be a JSON object.", True), 400
+            else:
+                return _page("Upload a .zip package or .json manifest.", True), 400
+
+            if manifest is not None:
+                info = manifest.get("info", {}) if isinstance(manifest.get("info", {}), dict) else {}
+                name = name or str(info.get("title") or manifest.get("name") or manifest.get("title") or upload.filename)
+                description = str(info.get("description") or manifest.get("description") or "")
+                if description:
+                    metadata_parts.append("Description: " + description)
+                # Keep metadata useful but do not imply it enables or runs tools.
+                metadata_parts.append("Manifest metadata (reference only):\n" + json.dumps(manifest, ensure_ascii=False)[:30000])
+
+            if package_instructions:
+                metadata_parts.extend(package_instructions)
+            if metadata_parts:
+                imported_text = "Imported plugin: " + (name or "Imported plugin") + "\n" + "\n\n".join(metadata_parts)
+                instructions = (instructions + "\n\n" if instructions else "") + imported_text
+
+        if not instructions and not name:
+            return _page("Choose a plugin ZIP/manifest or enter plugin instructions.", True), 400
+        _save({"plugin_name": name or "Imported plugin", "plugin_instructions": instructions})
+        return _page("Plugin package loaded. Instructions and manifest metadata saved; external tool/API execution is not enabled by importing a ZIP.")
     _connect().close()
