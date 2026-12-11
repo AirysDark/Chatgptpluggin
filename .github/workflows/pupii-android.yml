@@ -52,6 +52,7 @@ jobs:
           test -f app/src/main/java/com/airysdark/pupii/MainActivity.java
           test -f app/src/main/java/com/airysdark/pupii/ChatClient.java
           test -f app/src/main/java/com/airysdark/pupii/AIServerChatClient.java
+          test -f app/src/main/java/com/airysdark/pupii/SecureCredentialStore.java
           test -f app/src/main/java/com/airysdark/pupii/ImageGenerationClient.java
           ! grep -q 'ImageGeneratorActivity' app/src/main/AndroidManifest.xml
 
