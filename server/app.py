@@ -366,7 +366,7 @@ def _compact_local_messages(messages):
         if allowance <= 0:
             break
         if len(content) > allowance:
-            content = content[-allowance:]
+            content = content[:allowance] if message is conversation[-1] else content[-allowance:]
         compacted.append({"role": message["role"], "content": content})
         remaining -= len(content)
     compacted.reverse()
