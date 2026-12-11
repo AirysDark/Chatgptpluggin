@@ -6,7 +6,7 @@ android {
     sourceSets {
         main {
             // Reuse the repository's existing assets/gpt-icon.jpg in the APK.
-            assets.srcDirs += "$rootDir/../assets"
+            assets.srcDirs += "$rootDir/../../assets"
         }
     }
 
