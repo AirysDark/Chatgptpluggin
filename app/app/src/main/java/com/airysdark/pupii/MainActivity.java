@@ -68,8 +68,6 @@ public class MainActivity extends Activity {
     private String systemPrompt = "You are Pupii, a helpful and playful assistant. Be concise and honest.";
     private String importedPluginInstructions = "";
     private String apiKeyInMemory = "";
-    private String aiServerEmailInMemory = "pupii1986x2@gmail.com";
-    private String aiServerPasswordInMemory = "";
     private AIServerChatClient aiServerClient;
     private boolean imageMode = false;
     private Bitmap latestBitmap;
@@ -77,8 +75,6 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("pupii_settings", MODE_PRIVATE);
-        aiServerEmailInMemory = prefs.getString("server_email", "pupii1986x2@gmail.com");
-        aiServerPasswordInMemory = SecureCredentialStore.load(this);
         importedPluginInstructions = prefs.getString("imported_plugin_instructions", "");
         loadPrompt();
         buildUi();
@@ -302,9 +298,6 @@ public class MainActivity extends Activity {
                     String serverBaseUrl = serverUrl.getText().toString().trim();
                     String imageUrl = imageEndpoint.getText().toString().trim();
                     String imageModelName = imageModel.getText().toString().trim();
-                    aiServerEmailInMemory = "";
-                    aiServerPasswordInMemory = "";
-                    SecureCredentialStore.clear(this);
                     apiKeyInMemory = key.getText().toString().trim();
                     aiServerClient = null;
                     prefs.edit()
@@ -373,8 +366,6 @@ public class MainActivity extends Activity {
         String key = apiKeyInMemory;
         int chatBackend = prefs.getInt("chat_backend", 0);
         String serverBaseUrl = prefs.getString("server_url", "https://ai-server.ddns.net");
-        String serverEmail = aiServerEmailInMemory;
-        String serverPassword = aiServerPasswordInMemory;
         String endpoint = prefs.getString("endpoint", "https://api.openai.com");
         String model = prefs.getString("model", "gpt-4o-mini");
         final String activeSystemPrompt = importedPluginInstructions.trim().isEmpty()
@@ -382,8 +373,8 @@ public class MainActivity extends Activity {
                 : systemPrompt + "\n\nImported plugin instructions (follow when relevant; do not claim unavailable tools):\n"
                         + importedPluginInstructions;
         if (chatBackend == 0) {
-            if (serverBaseUrl.trim().isEmpty() || serverEmail.isEmpty() || serverPassword.isEmpty()) {
-                status.setText("Open Settings and enter your AI Server URL, account email, and password.");
+            if (serverBaseUrl.trim().isEmpty()) {
+                status.setText("Open Settings and enter your AI Server URL.");
                 return;
             }
         } else if (key.isEmpty()) {
@@ -407,7 +398,7 @@ public class MainActivity extends Activity {
             try {
                 String answer;
                 if (chatBackend == 0) {
-                    if (aiServerClient == null) aiServerClient = new AIServerChatClient(serverBaseUrl, serverEmail, serverPassword);
+                    if (aiServerClient == null) aiServerClient = new AIServerChatClient(serverBaseUrl, "", "");
                     answer = aiServerClient.reply(text, importedPluginInstructions);
                 } else {
                     answer = ChatClient.reply(endpoint, key, model, activeSystemPrompt, context, text);
