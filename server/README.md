@@ -52,8 +52,6 @@ if PROJECT_DIR not in sys.path:
 
 # Keep these secrets in the private PythonAnywhere WSGI file.
 # Do not paste real secrets into this public repository.
-os.environ["PUPII_LOGIN_EMAIL"] = "your-login-email@example.com"
-os.environ["PUPII_LOGIN_PASSWORD"] = "replace-with-a-long-random-password"
 os.environ["OPENAI_API_KEY"] = "your-provider-api-key"
 os.environ["OPENAI_BASE_URL"] = "https://api.openai.com/v1"
 os.environ["OPENAI_MODEL"] = "gpt-4o-mini"
@@ -92,8 +90,6 @@ Save settings, return to chat, and send a message. The Android client checks `/a
 
 | Variable | Purpose | Default |
 |---|---|---|
-| PUPII_LOGIN_EMAIL | Email accepted by the app login endpoint | Required |
-| PUPII_LOGIN_PASSWORD | Password accepted by the app login endpoint | Required |
 | OPENAI_API_KEY | Provider secret stored server-side | Required |
 | OPENAI_BASE_URL | OpenAI-compatible API base URL | https://api.openai.com/v1 |
 | OPENAI_MODEL | Chat model identifier | gpt-4o-mini |
@@ -107,14 +103,14 @@ Save settings, return to chat, and send a message. The Android client checks `/a
 - AI_session and AI_chat cookies are HttpOnly and SameSite=Lax; cookies are marked Secure when the request is HTTPS (including the common forwarded-protocol header).
 - Provider keys and login credentials must only be configured on the host, never committed here. Website-stored provider keys are persisted in the private SQLite database; restrict access to the data directory and use HTTPS.
 - Chat transcripts are stored in the SQLite database under PUPII_DATA_DIR. Protect that directory and back it up privately if you need backups.
-- This initial version is designed for one private app login, not a public multi-user service. Do not share the URL as an open public chatbot without adding per-user accounts, abuse controls, request limits, and operational monitoring.
+- This initial version is designed for a private deployment, not a public multi-user service. Do not share the URL as an open public chatbot without adding per-user accounts, abuse controls, request limits, and operational monitoring.
 - Use only a provider/model whose terms and content policies fit your intended use.
 
 ## Troubleshooting
 
 - Provider connection errors: verify the configured inference server URL, model name, API key, and outbound connectivity. Model loading/inference is the responsibility of the configured inference server, not this Flask app.
 - HTTP 502 provider error: verify OPENAI_API_KEY, model name, base URL, provider balance/limits, and PythonAnywhere outbound access. Check the PythonAnywhere error log for details.
-- Android says no Pupii chat exists: this backend creates one automatically when logging in or listing chats.
+- The app cannot get a reply: check `/api/health`, then confirm the configured inference API is reachable and its base URL/model/API key are correct.
 - Slow replies: the Android client read timeout is 300 seconds. PythonAnywhere and the provider may impose their own request-duration limits, so the client timeout alone cannot override host limits.
 
 ## Local test
