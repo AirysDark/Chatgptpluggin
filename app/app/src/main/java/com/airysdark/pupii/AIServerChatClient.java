@@ -51,34 +51,18 @@ final class AIServerChatClient {
             throw new IllegalArgumentException("Message is too long. Please shorten it to 10,000 characters or fewer.");
         }
         if (conversationId == null) initializeSession();
-        // The AI-Server app endpoint accepts a user-message field, not a system-role message.
-        // Carry the bundled Pupii persona into every request so it is not silently ignored.
         String boundedSystemPrompt = systemPrompt == null ? "" : systemPrompt.trim();
-        if (boundedSystemPrompt.length() > MAX_SYSTEM_PROMPT_CHARS) {
-            boundedSystemPrompt = boundedSystemPrompt.substring(0, MAX_SYSTEM_PROMPT_CHARS);
-        }
-        if (!boundedSystemPrompt.isEmpty()) {
-            submittedMessage = "IMPORTANT ASSISTANT PERSONA AND RESPONSE RULES (follow these throughout this conversation):\\n"
-                    + boundedSystemPrompt + "\\n\\nUser message:\\n" + submittedMessage;
-        }
-        if (pluginInstructions != null && !pluginInstructions.trim().isEmpty()) {
-            // Imported instructions are embedded into the server's single message field,
-            // so cap them to prevent a large plugin ZIP from triggering HTTP 413.
-            String boundedInstructions = pluginInstructions.trim();
-            if (boundedInstructions.length() > MAX_PLUGIN_INSTRUCTIONS_CHARS) {
-                boundedInstructions = boundedInstructions.substring(0, MAX_PLUGIN_INSTRUCTIONS_CHARS);
-            }
-            // AI-Server's current /chat API accepts a user message rather than a system-role
-            // message. Include imported skill guidance as explicit context without changing
-            // the server implementation; the server still decides which tools are available.
-            submittedMessage = "Apply these imported plugin instructions where relevant. Do not claim tools or capabilities that are not available.\n\n"
-                    + boundedInstructions + "\n\nUser message:\n" + submittedMessage;
-        }
+        if (boundedSystemPrompt.length() > MAX_SYSTEM_PROMPT_CHARS) boundedSystemPrompt = boundedSystemPrompt.substring(0, MAX_SYSTEM_PROMPT_CHARS);
+        String boundedInstructions = pluginInstructions == null ? "" : pluginInstructions.trim();
+        if (boundedInstructions.length() > MAX_PLUGIN_INSTRUCTIONS_CHARS) boundedInstructions = boundedInstructions.substring(0, MAX_PLUGIN_INSTRUCTIONS_CHARS);
+        // Keep user text clean; the server applies these fields as instructions.
         // This dedicated endpoint is designed for the native app and does not
         // require an AI_session cookie or an interactive account login.
         JSONObject result = post("/api/pupii/chat", new JSONObject()
                 .put("message", submittedMessage)
-                .put("conversation_id", conversationId));
+                .put("conversation_id", conversationId)
+                .put("system_prompt", boundedSystemPrompt)
+                .put("plugin_instructions", boundedInstructions));
         String answer = result.optString("reply", "").trim();
         if (answer.isEmpty()) answer = "The AI Server returned an empty reply.";
         String imagePath = result.optString("image", "");
