@@ -187,8 +187,30 @@ def open_chat():
     return response
 
 def _provider_reply(messages):
-    from webpanel import get_provider_settings
+    from webpanel import get_provider_settings, MODULE_DIR
     settings = get_provider_settings()
+    local_module = settings.get("local_module", "").strip()
+    if local_module:
+        model_path = (MODULE_DIR / local_module).resolve()
+        if model_path.parent != MODULE_DIR.resolve() or not model_path.is_file():
+            raise RuntimeError("The selected local model file is missing from server/module/. Refresh Local modules in the web panel.")
+        try:
+            from llama_cpp import Llama
+        except ImportError as exc:
+            raise RuntimeError("Local GGUF inference is not installed on this server. Install a compatible llama-cpp-python runtime first.") from exc
+        cache_key = str(model_path)
+        cached = getattr(app, "_local_llama_model", None)
+        if not cached or getattr(app, "_local_llama_path", None) != cache_key:
+            app.logger.info("Loading local GGUF model: %s", model_path.name)
+            app._local_llama_model = Llama(model_path=cache_key, n_ctx=2048, n_threads=max(1, min(4, os.cpu_count() or 1)), verbose=False)
+            app._local_llama_path = cache_key
+        response = app._local_llama_model.create_chat_completion(
+            messages=messages, temperature=0.8, max_tokens=512
+        )
+        answer = str(response.get("choices", [{}])[0].get("message", {}).get("content", "")).strip()
+        if not answer:
+            raise RuntimeError("The local model returned an empty response.")
+        return answer
     api_key = settings["api_key"].strip()
     if not api_key:
         raise RuntimeError("No provider API key is configured. Sign in to the Pupii web panel and add one.")
@@ -226,9 +248,7 @@ def _provider_reply(messages):
 
 @app.post("/chat")
 def chat():
-    session = _require_session()
-    if isinstance(session, tuple):
-        return session
+    # App chat is intentionally unauthenticated as requested; protect this endpoint with host-level controls if public.
     body = request.get_json(silent=True) or {}
     message = str(body.get("message", "")).strip()
     if not message:
@@ -241,7 +261,8 @@ def chat():
     if not conversation_id:
         conversation_id = _ensure_pupii_chat()["conversation_id"]
     if _db().execute("SELECT 1 FROM chats WHERE conversation_id = ?", (conversation_id,)).fetchone() is None:
-        return _json_error("Chat not found. Reopen Pupii from the app.", 404)
+        # Unauthenticated clients use the shared default Pupii conversation.
+        conversation_id = _ensure_pupii_chat()["conversation_id"]
     db, now = _db(), int(time.time())
     db.execute("INSERT INTO messages(conversation_id, role, content, created_at) VALUES (?, 'user', ?, ?)",
                (conversation_id, message, now))
