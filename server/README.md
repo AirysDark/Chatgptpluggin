@@ -2,7 +2,7 @@
 
 A standalone Flask backend and browser-based admin panel for the native Pupii Android app in ../app/. It lives in this repository and does not modify or depend on the separate AirysDark/AI-Server project.
 
-Open the server root URL (`/`) for the admin website. On a fresh database, sign in with `admin` / `admin`; the first login forces you to set a new password of at least 12 characters before accessing settings. The admin account and settings persist in SQLite. Change the default password immediately and keep the panel private.
+Open the server root URL (`/`) for the admin website. The browser admin panel remains password-protected; on a fresh database, sign in with `admin` / `admin` and immediately set a new password of at least 12 characters. This is separate from app chat, which no longer requires an app user email or password.
 
 The panel lets you select an OpenAI-compatible provider preset (OpenAI, Ollama, LM Studio, or custom), set the model/base URL/API key, edit system instructions, and upload a plugin manifest JSON or paste plugin instructions. Imported plugin manifests are stored as metadata/instructions only; this does **not** execute the plugin's API or give the model tools. Ollama/LM Studio presets work only if that service is reachable from the server host; `127.0.0.1` on PythonAnywhere refers to PythonAnywhere, not your phone or home computer.
 
@@ -14,7 +14,7 @@ It implements the legacy-style session endpoints the Android client currently ca
 - GET /api/chats, POST /api/chats/open
 - POST /chat
 
-The backend automatically creates and reuses a conversation named pupii, persists chat messages in SQLite, and calls an OpenAI-compatible Chat Completions API. The provider API key stays on the server, not in the Android app. The default provider is OpenAI; OPENAI_BASE_URL and OPENAI_MODEL can be changed for another compatible provider.
+The backend automatically creates and reuses a conversation named pupii, persists chat messages in SQLite, and can use a selected local GGUF model from `server/module/` via `llama-cpp-python`, or fall back to an OpenAI-compatible Chat Completions API. The provider API key stays on the server, not in the Android app. The app chat endpoint is unauthenticated by request, so anyone who can reach the URL can submit chat requests; use host-level access controls/rate limiting if the endpoint should not be public. The default provider is OpenAI; OPENAI_BASE_URL and OPENAI_MODEL can be changed for another compatible provider.
 
 ## Important capability boundary
 
@@ -115,7 +115,7 @@ Save settings, return to chat, and send a message. The Android client will sign 
 
 ## Troubleshooting
 
-- HTTP 503 login not configured: add PUPII_LOGIN_EMAIL and PUPII_LOGIN_PASSWORD to WSGI config, then reload the web app.
+- Local model import error: verify `llama-cpp-python` installed successfully in the web app virtualenv. PythonAnywhere may not support building/running the local inference runtime within its resource limits; if so, use a compatible external inference host or a hosted API provider.
 - HTTP 502 provider error: verify OPENAI_API_KEY, model name, base URL, provider balance/limits, and PythonAnywhere outbound access. Check the PythonAnywhere error log for details.
 - Android says no Pupii chat exists: this backend creates one automatically when logging in or listing chats.
 - Slow replies: the Android client read timeout is 300 seconds. PythonAnywhere and the provider may impose their own request-duration limits, so the client timeout alone cannot override host limits.
