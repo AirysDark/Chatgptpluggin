@@ -140,17 +140,19 @@ class PupiiServerTests(unittest.TestCase):
             module_dir = Path(temp_dir) / "module"
             module_dir.mkdir()
             (module_dir / "test.gguf").write_bytes(b"fake")
-            with patch("app.APP_DIR", Path(temp_dir)), \\
-                 patch("webpanel.get_provider_settings", return_value={
-                     "model": "test.gguf", "system_prompt": "", "plugin_instructions": ""
-                 }), \\
-                 patch.dict(sys.modules, {"llama_cpp": fake_module}), \\
-                 patch.dict(os.environ, {
-                     "PUPII_LOCAL_THREADS": "4",
-                     "PUPII_LOCAL_THREADS_BATCH": "4",
-                     "PUPII_LOCAL_BATCH": "256",
-                     "PUPII_LOCAL_MAX_TOKENS": "32",
-                 }, clear=False):
+            with (
+                patch("app.APP_DIR", Path(temp_dir)),
+                patch("webpanel.get_provider_settings", return_value={
+                    "model": "test.gguf", "system_prompt": "", "plugin_instructions": ""
+                }),
+                patch.dict(sys.modules, {"llama_cpp": fake_module}),
+                patch.dict(os.environ, {
+                    "PUPII_LOCAL_THREADS": "4",
+                    "PUPII_LOCAL_THREADS_BATCH": "4",
+                    "PUPII_LOCAL_BATCH": "256",
+                    "PUPII_LOCAL_MAX_TOKENS": "32",
+                }, clear=False),
+            ):
                 reply = _local_reply([
                     {"role": "system", "content": "You are Pupii."},
                     {"role": "user", "content": "hello"},
