@@ -59,6 +59,9 @@ public class MainActivity extends Activity {
     private Button sendButton, imageModeButton;
     private String systemPrompt = "You are Pupii, a helpful and playful assistant. Be concise and honest.";
     private String apiKeyInMemory = "";
+    private String aiServerEmailInMemory = "";
+    private String aiServerPasswordInMemory = "";
+    private AIServerChatClient aiServerClient;
     private boolean imageMode = false;
     private Bitmap latestBitmap;
 
@@ -160,9 +163,17 @@ public class MainActivity extends Activity {
         ScrollView scroller = new ScrollView(this);
         scroller.addView(form);
 
-        EditText endpoint = field("Chat API base URL", prefs.getString("endpoint", "https://api.openai.com"));
-        EditText model = field("Chat model", prefs.getString("model", "gpt-4o-mini"));
-        EditText key = field("API key (session only)", apiKeyInMemory);
+        Spinner chatBackend = new Spinner(this);
+        String[] chatBackends = {"AI Server (recommended)", "OpenAI-compatible API"};
+        chatBackend.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, chatBackends));
+        chatBackend.setSelection(prefs.getInt("chat_backend", 0));
+        EditText serverUrl = field("AI Server URL", prefs.getString("server_url", "https://ai-server.ddns.net"));
+        EditText serverEmail = field("AI Server account email", aiServerEmailInMemory);
+        EditText serverPassword = field("AI Server password (session only)", aiServerPasswordInMemory);
+        serverPassword.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText endpoint = field("OpenAI-compatible chat API base URL", prefs.getString("endpoint", "https://api.openai.com"));
+        EditText model = field("OpenAI-compatible chat model", prefs.getString("model", "gpt-4o-mini"));
+        EditText key = field("OpenAI API key (session only)", apiKeyInMemory);
         key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         EditText imageEndpoint = field("Image API base URL or local WebUI URL",
                 prefs.getString("image_endpoint", "https://api.openai.com"));
@@ -176,7 +187,13 @@ public class MainActivity extends Activity {
         size.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, sizes));
         size.setSelection(prefs.getInt("image_size", 0));
 
-        form.addView(label("CHAT"));
+        form.addView(label("CHAT BACKEND"));
+        form.addView(chatBackend);
+        form.addView(label("AI SERVER ACCOUNT"));
+        form.addView(serverUrl);
+        form.addView(serverEmail);
+        form.addView(serverPassword);
+        form.addView(label("OPTIONAL OPENAI-COMPATIBLE CHAT"));
         form.addView(endpoint);
         form.addView(model);
         form.addView(key);
@@ -196,10 +213,16 @@ public class MainActivity extends Activity {
                 .setPositiveButton("Save", (dialog, which) -> {
                     String chatUrl = endpoint.getText().toString().trim();
                     String chatModel = model.getText().toString().trim();
+                    String serverBaseUrl = serverUrl.getText().toString().trim();
                     String imageUrl = imageEndpoint.getText().toString().trim();
                     String imageModelName = imageModel.getText().toString().trim();
+                    aiServerEmailInMemory = serverEmail.getText().toString().trim();
+                    aiServerPasswordInMemory = serverPassword.getText().toString();
                     apiKeyInMemory = key.getText().toString().trim();
+                    aiServerClient = null;
                     prefs.edit()
+                            .putInt("chat_backend", chatBackend.getSelectedItemPosition())
+                            .putString("server_url", serverBaseUrl)
                             .putString("endpoint", chatUrl)
                             .putString("model", chatModel)
                             .putString("image_endpoint", imageUrl)
@@ -261,13 +284,21 @@ public class MainActivity extends Activity {
             return;
         }
         String key = apiKeyInMemory;
-        if (key.isEmpty()) {
-            status.setText("Open Settings and enter your chat API key first.");
-            return;
-        }
+        int chatBackend = prefs.getInt("chat_backend", 0);
+        String serverBaseUrl = prefs.getString("server_url", "https://ai-server.ddns.net");
+        String serverEmail = aiServerEmailInMemory;
+        String serverPassword = aiServerPasswordInMemory;
         String endpoint = prefs.getString("endpoint", "https://api.openai.com");
         String model = prefs.getString("model", "gpt-4o-mini");
-        if (endpoint.trim().isEmpty() || model.trim().isEmpty()) {
+        if (chatBackend == 0) {
+            if (serverBaseUrl.trim().isEmpty() || serverEmail.isEmpty() || serverPassword.isEmpty()) {
+                status.setText("Open Settings and enter your AI Server URL, account email, and password.");
+                return;
+            }
+        } else if (key.isEmpty()) {
+            status.setText("Open Settings and enter your OpenAI-compatible API key.");
+            return;
+        } else if (endpoint.trim().isEmpty() || model.trim().isEmpty()) {
             status.setText("Open Settings and configure the chat URL and model.");
             return;
         }
@@ -283,7 +314,13 @@ public class MainActivity extends Activity {
         context.remove(context.size() - 1);
         executor.execute(() -> {
             try {
-                String answer = ChatClient.reply(endpoint, key, model, systemPrompt, context, text);
+                String answer;
+                if (chatBackend == 0) {
+                    if (aiServerClient == null) aiServerClient = new AIServerChatClient(serverBaseUrl, serverEmail, serverPassword);
+                    answer = aiServerClient.reply(text);
+                } else {
+                    answer = ChatClient.reply(endpoint, key, model, systemPrompt, context, text);
+                }
                 runOnUiThread(() -> {
                     history.add(new ChatMessage(false, answer));
                     appendBubble("Pupii", answer, false);
