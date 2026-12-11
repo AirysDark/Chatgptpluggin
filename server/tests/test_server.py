@@ -125,6 +125,27 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(response.get_json()["reply"], "Hello from Pupii!")
         provider.assert_called_once()
 
+    def test_admin_chat_viewer_shows_saved_messages(self):
+        login = self.client.post("/admin/login", data={"username": "admin", "password": "admin"})
+        self.assertEqual(login.status_code, 302)
+        changed = self.client.post("/admin/change-password", data={
+            "password": "a-new-long-test-password", "confirm": "a-new-long-test-password"
+        })
+        self.assertEqual(changed.status_code, 200)
+        with patch("app._provider_reply", return_value="Pupii test reply"):
+            response = self.client.post("/api/pupii/chat", json={"message": "Show this in history"})
+        self.assertEqual(response.status_code, 200)
+        viewer = self.client.get("/admin/chat")
+        self.assertEqual(viewer.status_code, 200)
+        self.assertIn(b"Pupii Chat History", viewer.data)
+        self.assertIn(b"Show this in history", viewer.data)
+        self.assertIn(b"Pupii test reply", viewer.data)
+
+    def test_admin_chat_viewer_requires_login(self):
+        response = self.client.get("/admin/chat")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/")
+
     def test_admin_first_login_forces_password_change(self):
         response = self.client.post("/admin/login", data={"username": "admin", "password": "admin"})
         self.assertEqual(response.status_code, 302)
