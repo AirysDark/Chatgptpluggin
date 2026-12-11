@@ -172,12 +172,20 @@ class PupiiServerTests(unittest.TestCase):
                     "PUPII_LOCAL_MAX_TOKENS": "32",
                 }, clear=False),
             ):
-                reply = _local_reply([
+                # Reset the process-local cache so this test verifies first-load and warm reuse.
+                from app import _LOCAL_MODEL_CACHE
+                _LOCAL_MODEL_CACHE.update(path=None, mtime=None, size=None, instance=None)
+                messages = [
                     {"role": "system", "content": "You are Pupii."},
                     {"role": "user", "content": "hello"},
-                ])
+                ]
+                reply = _local_reply(messages)
+                warm_reply = _local_reply(messages)
 
         self.assertEqual(reply, "Local test reply")
+        self.assertEqual(warm_reply, "Local test reply")
+        self.assertEqual(len(fake_instances), 1, "Warm request should reuse the loaded model")
+        self.assertEqual(len(fake_instances[0].calls), 2)
         options = fake_instances[0].options
         self.assertEqual(options["n_threads"], 4)
         self.assertEqual(options["n_threads_batch"], 4)
