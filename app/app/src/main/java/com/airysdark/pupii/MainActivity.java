@@ -84,6 +84,8 @@ public class MainActivity extends Activity {
         buildUi();
         loadHistory();
         renderHistory();
+        String loadedPlugin = prefs.getString("imported_plugin_name", "");
+        if (!loadedPlugin.isEmpty()) status.setText("Plugin active: " + loadedPlugin + ". Instructions will be included in chat requests.");
     }
 
     private void loadPrompt() {
