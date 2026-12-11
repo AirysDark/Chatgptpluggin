@@ -45,7 +45,9 @@ final class AIServerChatClient {
             submittedMessage = "Apply these imported plugin instructions where relevant. Do not claim tools or capabilities that are not available.\n\n"
                     + pluginInstructions.trim() + "\n\nUser message:\n" + submittedMessage;
         }
-        JSONObject result = post("/chat", new JSONObject()
+        // This dedicated endpoint is designed for the native app and does not
+        // require an AI_session cookie or an interactive account login.
+        JSONObject result = post("/api/pupii/chat", new JSONObject()
                 .put("message", submittedMessage)
                 .put("conversation_id", conversationId));
         String answer = result.optString("reply", "").trim();
