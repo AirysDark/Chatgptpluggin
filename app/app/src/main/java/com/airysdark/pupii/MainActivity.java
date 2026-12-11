@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
         serverPassword.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         CheckBox rememberServerPassword = new CheckBox(this);
         rememberServerPassword.setText("Remember password securely on this device");
-        rememberServerPassword.setChecked(prefs.getBoolean("remember_server_password", false));
+        rememberServerPassword.setChecked(prefs.getBoolean("remember_server_password", true));
         EditText endpoint = field("OpenAI-compatible chat API base URL", prefs.getString("endpoint", "https://api.openai.com"));
         EditText model = field("OpenAI-compatible chat model", prefs.getString("model", "gpt-4o-mini"));
         EditText key = field("OpenAI API key (session only)", apiKeyInMemory);
