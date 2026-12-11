@@ -16,6 +16,8 @@ import java.util.Map;
 
 /** Native client for the AI-Server session API (not an OpenAI-compatible endpoint). */
 final class AIServerChatClient {
+    private static final String CHAT_TITLE = "pupiichat";
+
     private final String baseUrl;
     private final String email;
     private final String password;
@@ -110,6 +112,16 @@ final class AIServerChatClient {
             throw new IllegalStateException("The AI Server did not create a conversation: "
                     + newChat.optString("error", "missing conversation_id"));
         }
+
+        // Give every app-created server conversation the same explicit title.
+        JSONObject renamed = post("/api/chats/rename", new JSONObject()
+                .put("conversation_id", conversationId)
+                .put("title", CHAT_TITLE));
+        if (!renamed.optBoolean("ok", true)) {
+            throw new IllegalStateException("The AI Server created a chat but could not name it "
+                    + CHAT_TITLE + ": " + renamed.optString("error", "rename failed"));
+        }
+
         // AI-Server /chat requires the active AI_chat cookie; /api/chats/new
         // returns the ID but does not set that cookie for native clients.
         cookies.put("AI_chat", conversationId);
