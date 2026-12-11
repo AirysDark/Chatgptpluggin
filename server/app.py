@@ -186,14 +186,62 @@ def open_chat():
         samesite="Lax", path="/")
     return response
 
+_LOCAL_MODEL_CACHE = {"path": None, "mtime": None, "size": None, "instance": None}
+
+def _local_reply(messages):
+    """Run a GGUF model stored under server/module using llama-cpp-python."""
+    from webpanel import get_provider_settings
+    selected = str(get_provider_settings().get("model", "")).strip()
+    module_dir = (APP_DIR / "module").resolve()
+    if not selected:
+        raise RuntimeError("No local model selected. Put a GGUF model in server/module and select it in the web panel.")
+    candidate = (module_dir / selected).resolve()
+    if candidate.parent != module_dir or not candidate.is_file():
+        raise RuntimeError("The selected local model was not found in server/module. Refresh the module list and select an existing file.")
+    if candidate.suffix.lower() != ".gguf":
+        raise RuntimeError("The selected file is not a GGUF model. Local inference currently requires a .gguf file.")
+    try:
+        from llama_cpp import Llama
+    except ImportError as exc:
+        raise RuntimeError("Local model runtime is not installed. Install server/requirements-local.txt in the server virtual environment, then reload the web app.") from exc
+    stat = candidate.stat()
+    cache = _LOCAL_MODEL_CACHE
+    if (cache["path"], cache["mtime"], cache["size"]) != (str(candidate), stat.st_mtime, stat.st_size):
+        try:
+            instance = Llama(
+                model_path=str(candidate),
+                n_ctx=int(os.environ.get("PUPII_LOCAL_CONTEXT_TOKENS", "4096")),
+                n_threads=max(1, int(os.environ.get("PUPII_LOCAL_THREADS", str(os.cpu_count() or 2)))),
+                verbose=False,
+            )
+        except Exception as exc:
+            raise RuntimeError("Could not load the selected GGUF model. Check server memory and the llama-cpp-python installation.") from exc
+        cache.update(path=str(candidate), mtime=stat.st_mtime, size=stat.st_size, instance=instance)
+    try:
+        result = cache["instance"].create_chat_completion(
+            messages=messages, temperature=0.8,
+            max_tokens=int(os.environ.get("PUPII_LOCAL_MAX_TOKENS", "512")),
+        )
+        answer = result["choices"][0]["message"]["content"]
+    except Exception as exc:
+        raise RuntimeError("The local model failed while generating a reply.") from exc
+    if isinstance(answer, list):
+        answer = "\\n".join(str(block.get("text", "")) for block in answer if isinstance(block, dict))
+    answer = str(answer or "").strip()
+    if not answer:
+        raise RuntimeError("The local model returned an empty response.")
+    return answer
+
+
 def _provider_reply(messages):
-    # The model runs behind the configured AI inference server. This web app only
-    # forwards chat requests to its OpenAI-compatible API; it does not load GGUF files.
+    """Dispatch chat to the selected local model or configured remote provider."""
     from webpanel import get_provider_settings
     settings = get_provider_settings()
+    if settings["module"] == "local":
+        return _local_reply(messages)
     api_key = settings["api_key"].strip()
     if not api_key:
-        raise RuntimeError("No provider API key is configured. Sign in to the Pupii web panel and add one.")
+        raise RuntimeError("No provider API key is configured. Select Local and place a GGUF model in server/module, or configure a remote provider key.")
     base_url = settings["base_url"].strip().rstrip("/")
     model = settings["model"].strip()
     if not base_url or not model:
@@ -220,7 +268,7 @@ def _provider_reply(messages):
     except (KeyError, IndexError, TypeError) as exc:
         raise RuntimeError("The AI provider returned an unexpected response format.") from exc
     if isinstance(content, list):
-        content = "\n".join(str(block.get("text", "")) for block in content if isinstance(block, dict))
+        content = "\\n".join(str(block.get("text", "")) for block in content if isinstance(block, dict))
     answer = str(content or "").strip()
     if not answer:
         raise RuntimeError("The AI provider returned an empty response.")
