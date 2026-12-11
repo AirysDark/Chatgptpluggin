@@ -102,8 +102,8 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(compact[0]["role"], "system")
         self.assertEqual(len(compact[0]["content"]), 1800)
         self.assertEqual(compact[-1]["role"], "user")
-        self.assertLessEqual(len(compact[-1]["content"]), 1000)
-        self.assertLessEqual(len(compact), 10)
+        self.assertLessEqual(len(compact[-1]["content"]), 1800)
+        self.assertEqual(len(compact), 2)
 
     def test_local_reply_uses_ai_server_inference_defaults(self):
         import sys
