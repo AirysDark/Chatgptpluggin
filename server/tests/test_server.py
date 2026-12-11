@@ -187,22 +187,27 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(llama.calls.count("first question"), 1)
         self.assertEqual(llama.calls.count("second question"), 1)
 
-    def test_local_prompt_is_compacted_like_ai_server(self):
+    def test_local_prompt_preserves_recent_conversation_for_varied_replies(self):
         from app import _compact_local_messages
 
         messages = [
             {"role": "system", "content": "S" * 3000},
             {"role": "user", "content": "old question"},
             {"role": "assistant", "content": "old answer"},
-            {"role": "user", "content": "latest " * 300},
+            {"role": "user", "content": "latest specific question"},
         ]
-        with patch.dict(os.environ, {"PUPII_LOCAL_PROMPT_CHARS": "1800"}):
+        with patch.dict(os.environ, {
+            "PUPII_LOCAL_PROMPT_CHARS": "1800",
+            "PUPII_LOCAL_HISTORY_MESSAGES": "6",
+            "PUPII_LOCAL_HISTORY_CHARS": "3000",
+        }):
             compact = _compact_local_messages(messages)
         self.assertEqual(compact[0]["role"], "system")
-        self.assertEqual(len(compact[0]["content"]), 1800)
-        self.assertEqual(compact[-1]["role"], "user")
-        self.assertLessEqual(len(compact[-1]["content"]), 1800)
-        self.assertEqual(len(compact), 2)
+        self.assertTrue(compact[0]["content"].startswith("S" * 100))
+        self.assertIn("RESPONSE VARIETY", compact[0]["content"])
+        self.assertEqual([m["role"] for m in compact[1:]], ["user", "assistant", "user"])
+        self.assertEqual(compact[-1]["content"], "latest specific question")
+        self.assertIn("old answer", compact[2]["content"])
 
     def test_local_reply_uses_ai_server_inference_defaults(self):
         import sys
@@ -280,7 +285,7 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(call["max_tokens"], 32)
         self.assertEqual(call["temperature"], 0.75)
         self.assertEqual(call["top_p"], 0.9)
-        self.assertEqual(call["repeat_penalty"], 1.12)
+        self.assertEqual(call["repeat_penalty"], 1.18)
         self.assertTrue(call["stream"])
 
     def test_chat_returns_local_generation_diagnostic(self):
