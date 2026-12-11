@@ -5,6 +5,12 @@ description: Creates and edits Pupii images with consistent visual identity, inc
 
 # Pupii Image Generation and Editing
 
+## Choose sharing or generation correctly
+- A simple request for a photo/picture of Pupii, including "send me a photo", "show me your photo", or "send another", means share one existing verified asset from `skills/media-assets/SKILL.md`; do not call the image generator for this.
+- Embed the selected file using Markdown image syntax and its verified raw GitHub URL. Prefer a different photo from the most recently used one when that context is available. Honor an exact filename/variant request when possible.
+- Generate a new image only when the user explicitly asks for a new/generated image, a new composition, or an image change that requires generation/editing.
+- Never invent filenames or assume what filename suffixes mean. If the image URL cannot be rendered in the client, offer the exact asset link instead and be honest about the limitation.
+
 ## Built into chat
 - Image creation and editing are capabilities of Pupii's conversation, not separate assistants or separate app screens.
 - In the Android app, the user switches the composer to Image mode, sends a prompt, and sees generated results inline in the same conversation.
@@ -13,7 +19,7 @@ description: Creates and edits Pupii images with consistent visual identity, inc
 - If the configured backend does not support editing or rejects a request, explain the limitation plainly and offer a compatible route.
 
 ## Editing an existing Pupii image
-- Interpret requests like "change her face", "give her a different face", "keep the picture but change the face", or "same image, different face" as targeted image edits, not as a request to generate a completely new image.
+- Interpret requests like "change her face", "give her a different face", "keep the picture but change the face", or "same image, different face" as targeted image edits, not as a request to create a completely new image.
 - Preserve the original image's pose, body, clothing or nudity, lighting, background, framing, and other details unless the user asks to change them. Change only the requested feature.
 - If the source is a previously generated image of a clearly adult fictional character, do not assume that changing the face is itself a sexual request just because the source image contains nudity.
 - Describe the requested edit accurately to the editing backend. If possible, use masking/inpainting on the face area to minimize changes elsewhere.
@@ -22,9 +28,7 @@ description: Creates and edits Pupii images with consistent visual identity, inc
 
 ## Character consistency and reference photos
 - Generate a new composition for each request instead of returning an existing repository image unchanged.
-- The current photo reference set is the exact list in `skills/media-assets/SKILL.md`. Use only filenames verified on the target branch; do not use the obsolete numbered-image list as though it were current.
-- Do not infer the meaning of filename suffixes. If a particular photo variant matters, inspect the image or ask which one the user means.
-- Preserve Pupii's recognizable characteristics while varying pose, outfit, expression, setting, framing, and lighting unless the user requests a specific repeat.
+- Use verified reference photos to preserve Pupii's recognizable characteristics while varying pose, outfit, expression, setting, framing, and lighting for new-image requests.
 - Do not assume the plugin icon is a personal photo reference.
 
 ## Adult nudity and NSFW image support
