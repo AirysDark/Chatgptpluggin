@@ -347,17 +347,36 @@ def _local_reply(messages):
         max(32, int(os.environ.get("PUPII_LOCAL_BATCH", "256"))), max_tokens,
     )
     try:
-        result = cache["instance"].create_chat_completion(
+        # Consume the model's stream internally: the HTTP API still returns one
+        # normal completed reply, but logs show whether inference emits any text.
+        stream = cache["instance"].create_chat_completion(
             messages=fitted_messages,
             max_tokens=max_tokens,
             temperature=float(os.environ.get("PUPII_LOCAL_TEMPERATURE", "0.75")),
             top_p=0.9,
             repeat_penalty=1.12,
-            stream=False,
+            stream=True,
         )
-        answer = result["choices"][0]["message"]["content"]
-        app.logger.info("Local generation completed: file=%s elapsed_seconds=%.2f",
-                        candidate.name, time.monotonic() - generation_started)
+        answer_parts = []
+        first_text_at = None
+        for chunk in stream:
+            choices = chunk.get("choices", []) if isinstance(chunk, dict) else []
+            if not choices:
+                continue
+            delta = choices[0].get("delta", {})
+            content = delta.get("content", "") if isinstance(delta, dict) else ""
+            if isinstance(content, list):
+                content = "".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
+            content = str(content or "")
+            if content:
+                if first_text_at is None:
+                    first_text_at = time.monotonic()
+                    app.logger.info("Local first token received: file=%s elapsed_seconds=%.2f",
+                                    candidate.name, first_text_at - generation_started)
+                answer_parts.append(content)
+        answer = "".join(answer_parts)
+        app.logger.info("Local generation completed: file=%s elapsed_seconds=%.2f output_chars=%s",
+                        candidate.name, time.monotonic() - generation_started, len(answer))
     except Exception as exc:
         app.logger.exception("Local model generation failed for %s (%s: %s)", candidate.name, type(exc).__name__, exc)
         # Surface a bounded diagnostic so the Android app can show the actual cause.
