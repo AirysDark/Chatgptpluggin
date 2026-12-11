@@ -100,6 +100,10 @@ A GitHub file page may play media in supported browsers; inline playback in Chat
 - Reference assets are for visual consistency, not a reason to reuse the same image for every request.
 - Do not commit secrets, tokens, passwords, or private keys.
 
+## AI Server integration adapter
+
+An isolated Python client and setup notes are in [`integration/`](integration/README.md). This adapter can call the configured AI Server from a Python-capable host. The plugin still declares Agent Skills only, so this repository change alone does not reroute ChatGPT inference; the host must expose and invoke the adapter. A dedicated image-generation/editing endpoint has not been verified, so image generation is not claimed as connected. See the integration guide for configuration and validation steps.
+
 ## Standalone Android app
 
 The separate Android Studio project is in [`app/`](app/README.md). It includes a floating chat bubble, a native chat screen, local chat history, and configurable OpenAI-compatible API settings. See the [app README](app/README.md) for build instructions and limitations. GitHub Actions builds a debug APK when app files change; the artifact is named `pupii-debug-apk`.
