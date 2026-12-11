@@ -257,7 +257,7 @@ def chat():
     prompt = (panel_settings["system_prompt"] or DEFAULT_SYSTEM_PROMPT).strip()
     plugin_instructions = panel_settings["plugin_instructions"].strip()
     if plugin_instructions:
-        prompt += "\\n\\nImported plugin instructions (reference text only; no external tools are enabled):\\n" + plugin_instructions[:50000]
+        prompt += "\n\nImported plugin instructions (reference text only; no external tools are enabled):\n" + plugin_instructions[:50000]
     try:
         answer = _provider_reply([{"role": "system", "content": prompt}] + history)
     except RuntimeError as exc:
