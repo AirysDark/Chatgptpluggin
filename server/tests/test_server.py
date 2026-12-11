@@ -125,6 +125,37 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(fitted, messages)
         self.assertEqual(llama.calls, ["Stable system instructions", "A short user message"])
 
+    def test_system_prompt_tokenization_is_reused_across_turns(self):
+        from app import _fit_local_messages, _LOCAL_SYSTEM_TOKEN_CACHE
+
+        class CountingLlama:
+            def __init__(self):
+                self.calls = []
+
+            def n_ctx(self):
+                return 4096
+
+            def tokenize(self, value, add_bos=False):
+                content = value.decode("utf-8")
+                self.calls.append(content)
+                return list(value)
+
+        llama = CountingLlama()
+        _LOCAL_SYSTEM_TOKEN_CACHE.update(instance=None, content=None, tokens=None)
+        system = "Stable Pupii system prompt"
+        _fit_local_messages([
+            {"role": "system", "content": system},
+            {"role": "user", "content": "first question"},
+        ], llama, 64)
+        _fit_local_messages([
+            {"role": "system", "content": system},
+            {"role": "user", "content": "second question"},
+        ], llama, 64)
+
+        self.assertEqual(llama.calls.count(system), 1)
+        self.assertEqual(llama.calls.count("first question"), 1)
+        self.assertEqual(llama.calls.count("second question"), 1)
+
     def test_local_prompt_is_compacted_like_ai_server(self):
         from app import _compact_local_messages
 
