@@ -362,11 +362,10 @@ public class MainActivity extends Activity {
         String serverPassword = aiServerPasswordInMemory;
         String endpoint = prefs.getString("endpoint", "https://api.openai.com");
         String model = prefs.getString("model", "gpt-4o-mini");
-        String activeSystemPrompt = systemPrompt;
-        if (!importedPluginInstructions.trim().isEmpty()) {
-            activeSystemPrompt += "\n\nImported plugin instructions (follow when relevant; do not claim unavailable tools):\n"
-                    + importedPluginInstructions;
-        }
+        final String activeSystemPrompt = importedPluginInstructions.trim().isEmpty()
+                ? systemPrompt
+                : systemPrompt + "\n\nImported plugin instructions (follow when relevant; do not claim unavailable tools):\n"
+                        + importedPluginInstructions;
         if (chatBackend == 0) {
             if (serverBaseUrl.trim().isEmpty() || serverEmail.isEmpty() || serverPassword.isEmpty()) {
                 status.setText("Open Settings and enter your AI Server URL, account email, and password.");
