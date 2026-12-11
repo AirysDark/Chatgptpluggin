@@ -101,6 +101,30 @@ class PupiiServerTests(unittest.TestCase):
         estimated_tokens = sum(len(m["content"]) + 8 for m in fitted)
         self.assertLessEqual(estimated_tokens, 512 - 128 - 96)
 
+    def test_context_fitter_tokenizes_unchanged_content_only_once(self):
+        from app import _fit_local_messages
+
+        class CountingLlama:
+            def __init__(self):
+                self.calls = []
+
+            def n_ctx(self):
+                return 4096
+
+            def tokenize(self, value, add_bos=False):
+                content = value.decode("utf-8")
+                self.calls.append(content)
+                return list(value)
+
+        llama = CountingLlama()
+        messages = [
+            {"role": "system", "content": "Stable system instructions"},
+            {"role": "user", "content": "A short user message"},
+        ]
+        fitted = _fit_local_messages(messages, llama, 64)
+        self.assertEqual(fitted, messages)
+        self.assertEqual(llama.calls, ["Stable system instructions", "A short user message"])
+
     def test_local_prompt_is_compacted_like_ai_server(self):
         from app import _compact_local_messages
 
