@@ -15,6 +15,8 @@ import android.provider.MediaStore;
 import android.provider.Settings;
 import android.content.ContentValues;
 import android.view.Gravity;
+import android.text.method.LinkMovementMethod;
+import android.text.util.Linkify;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
@@ -439,13 +441,17 @@ public class MainActivity extends Activity {
             matcher.appendReplacement(readable, "");
         }
         matcher.appendTail(readable);
-        String displayText = readable.toString().trim();
+        String displayText = readable.toString()
+                .replaceAll("\\[Open photo directly\\]\\((https://[^\\s)]+)\\)", "Open photo directly: $1")
+                .trim();
 
         if (!displayText.isEmpty()) {
             TextView bubble = new TextView(this);
             bubble.setText(who + "\n" + displayText);
             bubble.setTextSize(15);
             bubble.setTextColor(Color.rgb(38, 32, 45));
+            bubble.setAutoLinkMask(Linkify.WEB_URLS);
+            bubble.setMovementMethod(LinkMovementMethod.getInstance());
             bubble.setPadding(dp(12), dp(9), dp(12), dp(9));
             bubble.setBackgroundColor(user ? Color.rgb(225, 211, 255) : Color.WHITE);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
