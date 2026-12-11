@@ -14,7 +14,7 @@ It implements the legacy-style session endpoints the Android client currently ca
 - GET /api/chats, POST /api/chats/open
 - POST /chat
 
-The backend automatically creates and reuses a conversation named pupii, persists chat messages in SQLite, and can use a selected local GGUF model from `server/module/` via `llama-cpp-python`, or fall back to an OpenAI-compatible Chat Completions API. The provider API key stays on the server, not in the Android app. The app chat endpoint is unauthenticated by request, so anyone who can reach the URL can submit chat requests; use host-level access controls/rate limiting if the endpoint should not be public. The default provider is OpenAI; OPENAI_BASE_URL and OPENAI_MODEL can be changed for another compatible provider.
+The backend automatically creates and reuses a conversation named `pupii`, persists chat messages in SQLite, and forwards each request to the configured OpenAI-compatible inference API. **The model runs on the configured inference server, not inside the Android app or this Flask web process.** This project does not download or load GGUF files and does not require `llama-cpp-python`. The provider API key remains on the server. The app chat endpoint is unauthenticated, so anyone who can reach its URL can submit chat requests; use access controls and rate limiting if it should not be public.
 
 ## Important capability boundary
 
@@ -63,7 +63,7 @@ os.environ["PUPII_DATA_DIR"] = "/home/YOUR_USERNAME/.pupii"
 from app import app as application
 ~~~
 
-Replace every example credential and YOUR_USERNAME. Use a unique strong password for Pupii's app login, and keep the WSGI file private. The login email/password above are the credentials you will enter in Pupii's Android Settings; they are not your PythonAnywhere account password.
+Replace YOUR_USERNAME and the provider configuration examples as appropriate. Keep the WSGI file private. The Android app chat flow does not use the admin panel password or require an app email/password. The browser admin panel remains independently password-protected.
 
 The SQLite database is placed outside the code directory so it survives code updates. Ensure the directory is writable by your PythonAnywhere user.
 
@@ -76,7 +76,7 @@ The SQLite database is placed outside the code directory so it survives code upd
 {"ok":true,"service":"pupii-server"}
 ~~~
 
-3. Open the website root URL, sign in with `admin` / `admin`, and immediately change the password when prompted. In **AI module**, select your provider, set its base URL/model, and enter its API key. Save settings, then test chat. Do not put provider keys in a URL or share them in screenshots/logs.
+3. Open the website root URL and sign in to the admin panel. On a fresh database, the default admin credentials may be `admin` / `admin`; immediately change the password if so. In **AI module**, set the inference provider's base URL/model and API key. Save settings, then test chat. Do not put provider keys in a URL or share them in screenshots/logs.
 
 PythonAnywhere free accounts may restrict outbound Internet access and/or the providers they can reach. If the provider call fails, check your account's current outbound-access rules and the Web tab's error log. The server returns a short provider error instead of exposing raw provider response bodies.
 
@@ -86,10 +86,7 @@ In Pupii > Settings:
 
 - Chat backend: AI Server (recommended)
 - AI Server URL: https://YOUR_USERNAME.pythonanywhere.com (no extra path required)
-- AI Server account email: the PUPII_LOGIN_EMAIL value
-- AI Server password: the PUPII_LOGIN_PASSWORD value
-
-Save settings, return to chat, and send a message. The Android client will sign in, select the Pupii profile, locate the automatically-created pupii conversation, and send chat requests. Use HTTPS, not plain HTTP, for a hosted deployment.
+Save settings, return to chat, and send a message. The Android client checks `/api/health` and posts the message to `/chat`; it does not log in or load a local model. Use HTTPS, not plain HTTP, for a hosted deployment.
 
 ## Configuration reference
 
@@ -115,7 +112,7 @@ Save settings, return to chat, and send a message. The Android client will sign 
 
 ## Troubleshooting
 
-- Local model import error: verify `llama-cpp-python` installed successfully in the web app virtualenv. PythonAnywhere may not support building/running the local inference runtime within its resource limits; if so, use a compatible external inference host or a hosted API provider.
+- Provider connection errors: verify the configured inference server URL, model name, API key, and outbound connectivity. Model loading/inference is the responsibility of the configured inference server, not this Flask app.
 - HTTP 502 provider error: verify OPENAI_API_KEY, model name, base URL, provider balance/limits, and PythonAnywhere outbound access. Check the PythonAnywhere error log for details.
 - Android says no Pupii chat exists: this backend creates one automatically when logging in or listing chats.
 - Slow replies: the Android client read timeout is 300 seconds. PythonAnywhere and the provider may impose their own request-duration limits, so the client timeout alone cannot override host limits.
