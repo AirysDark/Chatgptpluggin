@@ -44,6 +44,15 @@ final class PluginPackageManager {
         boolean zip = nameHint.toLowerCase(Locale.ROOT).endsWith(".zip")
                 || (mime != null && (mime.equalsIgnoreCase("application/zip")
                 || mime.equalsIgnoreCase("application/x-zip-compressed")));
+        if (!zip) {
+            // Some Android document providers report a generic MIME type and an opaque URI.
+            try (InputStream probe = resolver.openInputStream(uri)) {
+                if (probe == null) throw new IllegalArgumentException("Could not open the plugin file.");
+                int first = probe.read();
+                int second = probe.read();
+                zip = first == 0x50 && second == 0x4b;
+            }
+        }
 
         JSONObject manifest;
         List<String> skillTexts = new ArrayList<>();
