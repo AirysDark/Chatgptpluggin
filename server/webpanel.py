@@ -10,6 +10,7 @@ MODULE_DIR = (APP_DIR / 'module').resolve()
 LOCAL_MODEL_EXTENSIONS = {'.gguf', '.bin', '.model', '.safetensors'}
 DATA_DIR = Path(os.environ.get("PUPII_DATA_DIR", str(APP_DIR / "instance"))).expanduser()
 DB_PATH = Path(os.environ.get("PUPII_DB_PATH", str(DATA_DIR / "pupii.sqlite3"))).expanduser()
+ERROR_LOG_PATH = Path(os.environ.get("PUPII_ERROR_LOG", str(DATA_DIR / "pupii-errors.log"))).expanduser()
 COOKIE = "PUPII_admin"
 MODULES = {
     "local": {"label":"Local (server/module folder)", "base_url":"", "model":"", "hint":"Scans server/module for model files. GGUF files can run with the optional llama-cpp-python runtime; other formats are listed but not currently runnable."},
@@ -27,6 +28,7 @@ HTML = r'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name
 {% elif must_change %}<section class="card" style="max-width:520px;margin:6vh auto"><span class="pill">FIRST LOGIN SETUP</span><h2 style="margin-top:12px">Change your default password</h2><p class="muted">The default login is only for initial setup. Choose a new password (at least 12 characters) to continue.</p><form method="post" action="/admin/change-password"><label class="field"><span>New password</span><input type="password" name="password" minlength="12" autocomplete="new-password" required></label><label class="field"><span>Confirm new password</span><input type="password" name="confirm" minlength="12" autocomplete="new-password" required></label><button>Set password and continue</button></form></section>
 {% else %}<div class="row"><div><span class="pill">ADMINISTRATOR</span><p class="muted">Configure the remote AI inference endpoint and plugin instructions.</p></div><div class="muted small">{{username}}</div></div>
 <section class="card"><div class="row"><div><h2 style="margin:0 0 6px">Conversation viewer</h2><p class="muted" style="margin:0">Read saved Pupii conversations and their message history.</p></div><a class="button" href="/admin/chat">View chat</a></div></section>
+<section class="card"><div class="row"><div><h2 style="margin:0 0 6px">Error log</h2><p class="muted" style="margin:0">Inspect recent server warnings and tracebacks when something fails.</p></div><a class="button" href="/admin/errors">View error log</a></div></section>
 <section class="card"><h2>AI module</h2><form method="post" action="/admin/settings"><div class="grid"><label class="field"><span>Selected module</span><select name="module" id="module" onchange="moduleChanged()">{% for key,mod in modules.items() %}<option value="{{key}}" {{'selected' if settings.module==key else ''}}>{{mod.label}}</option>{% endfor %}</select></label><label class="field" id="modelField"><span>Model name</span><input name="model" id="model" value="{{settings.model}}"></label></div><label class="field hide" id="localModelField"><span>Local model file (server/module)</span><select id="local_model" name="local_model"><option value="">-- Select a model file --</option>{% for filename in local_models %}<option value="{{filename}}" {{'selected' if settings.model==filename else ''}}>{{filename}}</option>{% endfor %}</select><span class="muted small">Folder: {{module_dir}} · <a href="/">Refresh list</a></span></label><p class="muted small module-hint" id="moduleHint"></p><label class="field" id="baseUrlField"><span>API base URL</span><input name="base_url" id="base_url" value="{{settings.base_url}}" placeholder="https://provider.example/v1"></label><label class="field" id="apiKeyField"><span>API key (leave blank to keep current)</span><input type="password" name="api_key" autocomplete="new-password" placeholder="{{'Configured — saved securely on this server' if settings.api_key else 'Paste provider key here'}}"></label><label class="field"><span>System instructions / personality</span><textarea name="system_prompt">{{settings.system_prompt}}</textarea></label><button type="submit">Save AI settings</button></form></section>
 <section class="card"><h2>Load ChatGPT plugin</h2><p class="muted">Upload a plugin package (.zip), a standalone manifest (.json), or paste plugin instructions. ZIP imports read supported manifest and instruction files without extracting the archive. Importing does not automatically execute external plugin APIs or grant tools.</p><form method="post" action="/admin/plugin" enctype="multipart/form-data"><label class="field"><span>Plugin package (.zip) or manifest (.json, optional)</span><input type="file" name="plugin_file" accept=".zip,application/zip,.json,application/json"></label><label class="field"><span>Plugin instructions / description</span><textarea name="instructions" placeholder="Paste the plugin's instructions or description here...">{{settings.plugin_instructions}}</textarea></label><label class="field"><span>Plugin name (optional)</span><input name="plugin_name" value="{{settings.plugin_name}}" placeholder="Imported plugin"></label><div class="row"><button type="submit">Save plugin</button>{% if settings.plugin_name %}<span class="pill">Loaded: {{settings.plugin_name}}</span>{% else %}<span class="muted small">No plugin loaded yet</span>{% endif %}</div></form></section>
 <section class="card"><h2>Server status</h2><div class="grid"><div><span class="muted small">Chat API</span><p><span class="pill">/chat</span></p></div><div><span class="muted small">Data storage</span><p>SQLite · persistent</p></div><div><span class="muted small">Provider key</span><p>{{'Configured' if settings.api_key else 'Not configured'}}</p></div></div><p class="muted small">Chat requests are forwarded to the configured AI inference API. Run the model on that inference host; this web app does not install or load the model.</p></section>
@@ -293,5 +295,32 @@ def register_admin_panel(app):
         from flask import render_template_string
         app.jinja_env.filters["datetime_display"] = datetime_display
         return render_template_string(viewer, chats=chats, selected=selected, messages=messages)
+
+    @app.get("/admin/errors")
+    def admin_errors():
+        user = _admin()
+        if not user:
+            return redirect("/")
+        if user["must_change"]:
+            return _page("Change your default password first.", True), 403
+
+        try:
+            with ERROR_LOG_PATH.open("r", encoding="utf-8", errors="replace") as log_file:
+                lines = log_file.readlines()[-300:]
+            log_text = "".join(lines).strip() or "The error log exists but contains no entries yet."
+            log_available = True
+        except FileNotFoundError:
+            log_text = "No error log has been created yet. Errors and warnings will appear here after the server logs them."
+            log_available = False
+        except OSError as exc:
+            log_text = "Could not read the error log: " + type(exc).__name__ + ": " + str(exc)
+            log_available = False
+
+        viewer = r"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pupii Error Log</title><style>
+        :root{color-scheme:dark;--bg:#101019;--panel:#191925;--line:#303044;--text:#f4f1fa;--muted:#aaa5bd;--pink:#f07bbd;--purple:#a58bfa}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#342044 0,transparent 45%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,sans-serif}main{max-width:1200px;margin:auto;padding:24px 14px 50px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.muted{color:var(--muted)}a{color:#f5a7d2}.card{background:#191925ed;border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:18px}pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;background:#0b0b12;border:1px solid var(--line);border-radius:10px;padding:14px;max-height:70vh;overflow:auto;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}button{border:0;border-radius:9px;padding:10px 13px;background:linear-gradient(110deg,var(--pink),var(--purple));font-weight:700;cursor:pointer}</style></head><body><main><div class="top"><div><h1 style="margin:0">Pupii Error Log</h1><p class="muted">Showing the latest 300 log lines. The file rotates automatically to limit disk use.</p></div><a href="/">← Back to server panel</a></div><section class="card"><p class="muted">Log file: {{log_path}} · {% if available %}Log readable{% else %}Log not available yet{% endif %}</p><pre>{{log_text}}</pre><button onclick="location.reload()">Refresh log</button></section></main></body></html>"""
+        return render_template_string(
+            viewer, log_text=log_text, log_path=str(ERROR_LOG_PATH),
+            available=log_available
+        )
 
     _connect().close()
