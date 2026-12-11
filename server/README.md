@@ -92,11 +92,9 @@ PythonAnywhere accounts may restrict outbound Internet access and/or the provide
 | `OPENAI_BASE_URL` | OpenAI-compatible API base URL | `https://api.openai.com/v1` |
 | `OPENAI_MODEL` | Chat model identifier | `gpt-4o-mini` |
 | `OPENAI_TIMEOUT_SECONDS` | Provider request timeout, capped at 270 seconds | `240` |
+| `PUPII_AI_SERVER_URL` | Existing AI-Server base URL | `https://ai-server.ddns.net` |
+| `PUPII_AI_SERVER_TIMEOUT_SECONDS` | Timeout for requests forwarded to AI-Server, capped at 270 seconds | `240` |
 | `PUPII_DATA_DIR` | Persistent writable directory for SQLite | `server/instance` |
-| `PUPII_LOCAL_CONTEXT_TOKENS` | Local model context size; conservative default for hosted CPU/RAM limits | `2048` |
-| `PUPII_LOCAL_MAX_TOKENS` | Maximum generated tokens per reply, using AI-Server’s concise default | `32` |
-| `PUPII_LOCAL_THREADS` | CPU threads used for token generation | `4` |
-| `PUPII_LOCAL_THREADS_BATCH` | CPU threads used for prompt/batch processing | value of `PUPII_LOCAL_THREADS` (`4`) |
 | `PUPII_LOCAL_BATCH` | Prompt evaluation batch size | `256` |
 | `PUPII_LOCAL_TEMPERATURE` | Local generation temperature | `0.75` |
 | `PUPII_LOCAL_PROMPT_CHARS` | Maximum system-prompt characters before context fitting | `1800` |
