@@ -16,7 +16,7 @@ import java.util.Map;
 
 /** Native client for the AI-Server session API (not an OpenAI-compatible endpoint). */
 final class AIServerChatClient {
-    private static final String CHAT_TITLE = "pupiichat";
+    private static final String CHAT_TITLE = "pupii";
 
     private final String baseUrl;
     private final String email;
@@ -41,9 +41,6 @@ final class AIServerChatClient {
             throw new IllegalArgumentException("Message cannot be empty.");
         }
         if (cookies.get("AI_session") == null) initializeSession();
-        // Re-assert the required title before every message so the app consistently uses
-        // the same server-side chat name, even if the title was changed elsewhere.
-        ensureChatTitle();
         String submittedMessage = message.trim();
         if (pluginInstructions != null && !pluginInstructions.trim().isEmpty()) {
             // AI-Server's current /chat API accepts a user message rather than a system-role
@@ -116,6 +113,7 @@ final class AIServerChatClient {
                     + newChat.optString("error", "missing conversation_id"));
         }
 
+        // Name the newly created conversation once, rather than renaming it before every message.
         ensureChatTitle();
 
         // AI-Server /chat requires the active AI_chat cookie; /api/chats/new
