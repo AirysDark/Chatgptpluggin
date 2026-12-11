@@ -29,6 +29,16 @@ The optional **OpenAI-compatible API** backend remains available in Settings for
 
 **Image generation is configured separately.** The AI Server's dedicated image-generation/editing endpoint has not been verified, so the app's Image mode still uses the separately configured hosted Images API or Stable Diffusion WebUI/Forge backend. Asking the AI Server chat to send an existing photo can work through its normal `/chat` response when automatic images and photo assets are configured on the server.
 
+## Importing plugin packages
+
+Tap **🧩 Plugins** in the app and choose a plugin file from Android's document picker.
+
+- **Recommended:** import a ZIP bundle containing `plugin.json` at the root and Agent Skill files such as `skills/pupii-persona/SKILL.md`. The importer reads the manifest and up to 20 skill files (2 MB maximum).
+- A standalone `plugin.json` can be imported for its name and description, but it does not contain the skill instructions.
+- Imported plugin instructions are saved locally and included with chat requests. With the AI Server backend, the app passes them as additional message context because the existing `/chat` endpoint does not accept a system-role message. With the OpenAI-compatible backend, they are appended to the system prompt.
+- The importer treats plugin content as text instructions and never executes code from the package. Imported skills can guide the model, but they do not automatically grant tools, credentials, or access to ChatGPT's private runtime.
+- **Legacy ChatGPT plugins that declare OpenAPI actions are not yet executed by this importer.** Those need a separate, permissioned API-tool runtime and compatible API specifications. Importing a manifest alone cannot make its remote actions work.
+
 ## Image generation in chat
 
 1. Open **Settings** in Pupii's chat.
