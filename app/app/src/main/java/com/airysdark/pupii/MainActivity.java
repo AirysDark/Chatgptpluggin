@@ -373,12 +373,12 @@ public class MainActivity extends Activity {
     }
 
     private String buildOfflinePrompt() {
-        // Keep a safety margin below the native model's 2048-token context window.
-        // Character limits are approximate, but prevent long imported skills/history
-        // from consuming the entire context before the model can answer.
-        final int systemLimit = 1400;
-        final int pluginLimit = 700;
-        final int conversationLimit = 3000;
+        // Keep the serialized prompt comfortably below the 2048-token native
+        // context window. Character counts are approximate; leave room for the
+        // model's prompt template and generated answer.
+        final int systemLimit = 900;
+        final int pluginLimit = 350;
+        final int conversationLimit = 1000;
 
         String base = systemPrompt == null ? "" : systemPrompt.trim();
         if (base.length() > systemLimit) {
@@ -402,11 +402,12 @@ public class MainActivity extends Activity {
             ChatMessage item = history.get(i);
             String turn = (item.fromUser ? "User: " : "Pupii: ") + item.text.trim() + "\n";
             if (turn.length() > conversationLimit && recentTurns.isEmpty()) {
-                // Preserve the current message, even if it is unusually long.
+                // Preserve the newest turn, especially the current user message.
+                // Keep its beginning so the model sees the actual request first.
                 String role = item.fromUser ? "User: " : "Pupii: ";
                 String body = item.text.trim();
                 int bodyLimit = Math.max(1, conversationLimit - role.length() - 1);
-                turn = role + body.substring(Math.max(0, body.length() - bodyLimit)) + "\n";
+                turn = role + body.substring(0, Math.min(body.length(), bodyLimit)) + "\n";
             }
             if (used + turn.length() > conversationLimit) break;
             recentTurns.add(0, turn);
