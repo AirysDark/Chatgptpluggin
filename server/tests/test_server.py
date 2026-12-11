@@ -10,6 +10,7 @@ os.environ["PUPII_LOGIN_PASSWORD"] = "test-password"
 os.environ["OPENAI_API_KEY"] = "test-key"
 
 from app import app
+import webpanel
 
 
 class PupiiServerTests(unittest.TestCase):
@@ -54,6 +55,25 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["reply"], "Hello from Pupii!")
         provider.assert_called_once()
+
+    def test_local_provider_dispatches_without_remote_api_key(self):
+        with patch("webpanel.get_provider_settings", return_value={
+            "module": "local", "model": "test.gguf", "api_key": "", "base_url": ""
+        }), patch("app._local_reply", return_value="Local model reply") as local:
+            answer = __import__("app")._provider_reply([{"role": "user", "content": "hello"}])
+        self.assertEqual(answer, "Local model reply")
+        local.assert_called_once()
+
+    def test_local_model_scanner_lists_supported_files(self):
+        with tempfile.TemporaryDirectory() as module_dir:
+            from pathlib import Path
+            Path(module_dir, "SmolLM2-1.7B-Instruct-Q3_K_M.gguf").touch()
+            Path(module_dir, "weights.safetensors").touch()
+            Path(module_dir, "notes.txt").touch()
+            with patch("webpanel.MODULE_DIR", Path(module_dir)):
+                self.assertEqual(webpanel.list_local_models(), [
+                    "SmolLM2-1.7B-Instruct-Q3_K_M.gguf", "weights.safetensors"
+                ])
 
     def test_chat_route_is_post_only(self):
         self.assertEqual(self.client.get("/api/pupii/chat").status_code, 405)
