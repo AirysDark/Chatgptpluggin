@@ -327,7 +327,12 @@ def _fit_local_messages(messages, llama, max_tokens):
         index = candidates[0]
         content = str(fitted[index].get("content", ""))
         try:
-            tokens = llama.tokenize(content.encode("utf-8"), add_bos=False)
+            # Reuse the token IDs already computed during the budget check.
+            # This path runs only when content must be truncated, but previously
+            # tokenised the same long string a second time before detokenising it.
+            tokens = tokens_for(content, is_system=fitted[index].get("role") == "system")
+            if tokens is None:
+                raise TypeError("Tokenizer unavailable for local prompt truncation")
             excess = total_tokens() - budget
             keep = max(32, len(tokens) - excess - 16)
             if len(tokens) <= keep:
