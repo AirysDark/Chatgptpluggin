@@ -270,6 +270,26 @@ def _fit_local_messages(messages, llama, max_tokens):
     return fitted
 
 
+def _compact_local_messages(messages):
+    """Apply AI-Server's short-prompt strategy before token-aware context fitting."""
+    prompt_limit = max(800, int(os.environ.get("PUPII_LOCAL_PROMPT_CHARS", "1800")))
+    compact = [dict(message) for message in messages if isinstance(message, dict)]
+    # Keep the latest ten conversational turns, as in AI-Server's recent-context policy.
+    system_messages = [message for message in compact if message.get("role") == "system"]
+    conversation = [message for message in compact if message.get("role") != "system"][-10:]
+    compact = system_messages[:1] + conversation
+    for message in compact:
+        message["content"] = str(message.get("content", ""))
+    # Bound the system instructions and the latest user message independently.
+    if compact and compact[0].get("role") == "system":
+        compact[0]["content"] = compact[0]["content"][:prompt_limit]
+    user_indices = [i for i, message in enumerate(compact) if message.get("role") == "user"]
+    if user_indices:
+        index = user_indices[-1]
+        compact[index]["content"] = compact[index]["content"][:1000]
+    return compact
+
+
 def _local_reply(messages):
     """Run a GGUF model stored under server/module using llama-cpp-python."""
     from webpanel import get_provider_settings
@@ -296,8 +316,9 @@ def _local_reply(messages):
                 "model_path": str(candidate),
                 # Conservative defaults for small CPU-only hosted environments.
                 "n_ctx": max(512, int(os.environ.get("PUPII_LOCAL_CONTEXT_TOKENS", "2048"))),
-                "n_threads": max(1, int(os.environ.get("PUPII_LOCAL_THREADS", str(min(2, os.cpu_count() or 2))))),
-                "n_batch": max(32, int(os.environ.get("PUPII_LOCAL_BATCH", "128"))),
+                "n_threads": max(1, int(os.environ.get("PUPII_LOCAL_THREADS", "4"))),
+                "n_threads_batch": max(1, int(os.environ.get("PUPII_LOCAL_THREADS_BATCH", os.environ.get("PUPII_LOCAL_THREADS", "4")))),
+                "n_batch": max(32, int(os.environ.get("PUPII_LOCAL_BATCH", "256"))),
                 "verbose": False,
             }
             chat_format = os.environ.get("PUPII_LOCAL_CHAT_FORMAT", "").strip()
@@ -311,15 +332,28 @@ def _local_reply(messages):
         cache.update(path=str(candidate), mtime=stat.st_mtime, size=stat.st_size, instance=instance)
         app.logger.info("Local model load completed: file=%s elapsed_seconds=%.2f",
                         candidate.name, time.monotonic() - load_started)
-    max_tokens = max(1, int(os.environ.get("PUPII_LOCAL_MAX_TOKENS", "256")))
-    fitted_messages = _fit_local_messages(messages, cache["instance"], max_tokens)
+    # Match the compact CPU-hosted inference defaults used by AI-Server.
+    max_tokens = max(8, int(os.environ.get("PUPII_LOCAL_MAX_TOKENS", "32")))
+    fitted_messages = _compact_local_messages(messages)
+    fitted_messages = _fit_local_messages(fitted_messages, cache["instance"], max_tokens)
+    prompt_chars = sum(len(str(message.get("content", ""))) for message in fitted_messages)
     generation_started = time.monotonic()
-    app.logger.info("Local generation started: file=%s messages=%s max_tokens=%s",
-                    candidate.name, len(fitted_messages), max_tokens)
+    app.logger.info(
+        "Local generation started: file=%s messages=%s prompt_chars=%s context=%s threads=%s batch_threads=%s batch=%s max_tokens=%s",
+        candidate.name, len(fitted_messages), prompt_chars,
+        max(512, int(os.environ.get("PUPII_LOCAL_CONTEXT_TOKENS", "2048"))),
+        max(1, int(os.environ.get("PUPII_LOCAL_THREADS", "4"))),
+        max(1, int(os.environ.get("PUPII_LOCAL_THREADS_BATCH", os.environ.get("PUPII_LOCAL_THREADS", "4")))),
+        max(32, int(os.environ.get("PUPII_LOCAL_BATCH", "256"))), max_tokens,
+    )
     try:
         result = cache["instance"].create_chat_completion(
-            messages=fitted_messages, temperature=0.8,
+            messages=fitted_messages,
             max_tokens=max_tokens,
+            temperature=float(os.environ.get("PUPII_LOCAL_TEMPERATURE", "0.75")),
+            top_p=0.9,
+            repeat_penalty=1.12,
+            stream=False,
         )
         answer = result["choices"][0]["message"]["content"]
         app.logger.info("Local generation completed: file=%s elapsed_seconds=%.2f",
