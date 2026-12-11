@@ -550,13 +550,13 @@ def _provider_reply(messages):
             model, exc.code, provider_type or "unknown", provider_message or "no provider detail",
         )
         if exc.code == 401:
-            raise RuntimeError("OpenAI rejected the API key (HTTP 401). Check that the key is valid, active, and copied without extra spaces.") from exc
+            raise RuntimeError("The AI provider rejected the API token (HTTP 401). Check that the token is valid, active, and copied without extra spaces.") from exc
         if exc.code == 403:
             suffix = (" Provider detail: " + provider_message) if provider_message else ""
-            raise RuntimeError("OpenAI denied access (HTTP 403). Check project permissions, model access, and organization policy." + suffix) from exc
+            raise RuntimeError("The AI provider denied access (HTTP 403). Check token permissions, model availability, and provider policy." + suffix) from exc
         if exc.code == 429:
             suffix = (" Provider detail: " + provider_message) if provider_message else ""
-            raise RuntimeError("OpenAI rate limit or quota error (HTTP 429)." + suffix) from exc
+            raise RuntimeError("The AI provider rate limit or quota was exceeded (HTTP 429)." + suffix) from exc
         suffix = (" Provider detail: " + provider_message) if provider_message else ""
         raise RuntimeError("The AI provider returned HTTP " + str(exc.code) + "." + suffix) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
