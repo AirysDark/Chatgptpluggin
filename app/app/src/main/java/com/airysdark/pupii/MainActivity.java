@@ -230,7 +230,7 @@ public class MainActivity extends Activity {
                             .putInt("image_backend", backend.getSelectedItemPosition())
                             .putInt("image_size", size.getSelectedItemPosition())
                             .apply();
-                    status.setText("Settings saved. API key stays in memory only.");
+                    status.setText("Settings saved. AI Server password and API keys stay in memory only.");
                 })
                 .show();
     }
