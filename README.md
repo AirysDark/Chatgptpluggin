@@ -1,9 +1,8 @@
 # Pupii
 
-![Pupii — see her visual reference](assets/gpt-icon.jpg)
+![Pupii — visual identity reference](assets/gpt-icon.jpg)
 
-
-Pupii is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Normal conversational replies are limited to one or two sentences; longer output is reserved for requested standalone artifacts such as code or documents. This repository contains plugin metadata, independently discoverable Agent Skills, reference images, and optional video assets.
+Pupii is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Normal conversational replies are limited to one or two sentences; longer output is reserved for requested standalone artifacts such as code or documents. This repository contains plugin metadata, independently discoverable Agent Skills, reference photos, and optional video assets.
 
 ## Agent Skills
 
@@ -19,32 +18,36 @@ This repository follows the [Agent Skills format](https://agentskills.io/). Each
 | [image-generation](skills/image-generation/SKILL.md) | Generate new images while maintaining Pupii's visual continuity |
 | [media-assets](skills/media-assets/SKILL.md) | Find and share verified repository image and video assets |
 
-### Why separate skills?
-
-Separate skills let a compatible agent discover and load the capability relevant to a request, rather than treating all instructions as one large skill. Each skill should have a focused purpose and a useful description explaining when it applies.
-
-A skill can also contain supporting files, such as a `references/` directory, `scripts/`, or `assets/`. Those files belong to that skill and are optional; they do not replace the required `SKILL.md`. Use a separate skill directory when the instructions describe a distinct capability that should be independently discoverable.
-
 ## Images and visual identity
 
-Pupii's visual style may include a playful dog-costume look, such as puppy ears or paw-inspired accessories. For new image requests, use suitable reference images to keep recognizable features consistent while varying pose, clothing, setting, expression, and framing. Generate a new composition rather than simply returning a reference image.
+Use verified reference photos to maintain Pupii's recognizable features while varying pose, outfit, expression, setting, framing, and lighting. Generate a new composition rather than simply returning a reference image.
 
-### Numbered image references
+### Current photo asset filenames
 
-- [Image 1](assets/1.png)
-- [Image 2](assets/2.png)
-- [Image 3](assets/3.png)
-- [Image 4](assets/4.png)
-- [Image 5](assets/5.png)
-- [Image 6](assets/6.png)
-- [Image 8](assets/8.png)
-- [Image 9](assets/9.jpg)
+The latest photo upload added these 16 files under `assets/`:
 
-The `assets/gpt-icon.jpg` file is the plugin icon. It should not automatically be treated as a personal photo reference.
+- [photo1.jpg](assets/photo1.jpg)
+- [photo1d.png](assets/photo1d.png)
+- [photo1dn.jpg](assets/photo1dn.jpg)
+- [photo1n.jpg](assets/photo1n.jpg)
+- [photo2d.jpg](assets/photo2d.jpg)
+- [photo2dn.jpg](assets/photo2dn.jpg)
+- [photo2n.jpg](assets/photo2n.jpg)
+- [photo2n.png](assets/photo2n.png)
+- [photo3.png](assets/photo3.png)
+- [photo3d.jpg](assets/photo3d.jpg)
+- [photo4.jpg](assets/photo4.jpg)
+- [photo4d.jpg](assets/photo4d.jpg)
+- [photo5.jpg](assets/photo5.jpg)
+- [photo5d.jpg](assets/photo5d.jpg)
+- [photo6.jpg](assets/photo6.jpg)
+- [photo6d.jpg](assets/photo6d.jpg)
+
+Treat every filename as a separate asset. Do not guess what suffixes such as `d` or `n` mean. The older numbered-image references are no longer the authoritative list; verify files on the target branch before linking to them. The `assets/gpt-icon.jpg` file is the plugin icon and must not automatically be treated as a personal photo reference.
 
 ## Introduction and video library
 
-The repository's `assets/` directory contains an introduction video and six numbered video assets:
+Check the target branch before sharing or relying on video filenames because assets may have been removed or renamed. Links below are valid only when the named files still exist:
 
 - [Introduction video](assets/intro.mp4)
 - [Video 1](assets/video1.mp4)
@@ -61,12 +64,14 @@ A GitHub file page may play media in supported browsers; inline playback in Chat
 ```text
 .
 ├── assets/
-│   ├── intro.mp4
-│   ├── video1.mp4 ... video6.mp4
-│   ├── 1.png ... 6.png
-│   ├── 8.png
-│   ├── 9.jpg
-│   └── gpt-icon.jpg
+│   ├── photo1.jpg, photo1d.png, photo1dn.jpg, photo1n.jpg
+│   ├── photo2d.jpg, photo2dn.jpg, photo2n.jpg, photo2n.png
+│   ├── photo3.png, photo3d.jpg
+│   ├── photo4.jpg, photo4d.jpg
+│   ├── photo5.jpg, photo5d.jpg
+│   ├── photo6.jpg, photo6d.jpg
+│   ├── gpt-icon.jpg
+│   └── video files (verify exact current names)
 ├── codex-plugin/
 │   └── plugin.json
 ├── plugin.json
@@ -94,7 +99,6 @@ A GitHub file page may play media in supported browsers; inline playback in Chat
 - Video links do not guarantee inline playback in every client.
 - Reference assets are for visual consistency, not a reason to reuse the same image for every request.
 - Do not commit secrets, tokens, passwords, or private keys.
-
 
 ## Standalone Android app
 
