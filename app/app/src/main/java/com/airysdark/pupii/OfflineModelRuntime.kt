@@ -17,7 +17,7 @@ class OfflineModelRuntime {
             engine?.close()
             engine = null
             val next = SmolLM()
-            runBlocking { next.load(modelPath, SmolLM.InferenceParams(contextSize = 2048L, numThreads = 4, generationThreads = 2, nGpuLayers = 0)) }
+            runBlocking { next.load(modelPath, SmolLM.InferenceParams(contextSize = 2048L, numThreads = 4, generationThreads = 2, nGpuLayers = 0, storeChats = false)) }
             engine = next
             loadedPath = modelPath
         }
