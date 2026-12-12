@@ -68,7 +68,7 @@ def _settings():
     finally: db.close()
     module = values.get("module", "ai_server")
     default_module = MODULES.get(module, MODULES["ai_server"])
-    return {"module":module,"base_url":values.get("base_url",default_module["base_url"]),"model":values.get("model",default_module["model"]),"api_key":values.get("api_key",os.environ.get("HF_TOKEN",os.environ.get("OPENAI_API_KEY",""))),"system_prompt":values.get("system_prompt",os.environ.get("PUPII_SYSTEM_PROMPT","You are Pupii, a playful, affectionate, cheeky, and helpful assistant. Be warm, practical, honest about limitations, and concise by default.")),"plugin_name":values.get("plugin_name",""),"plugin_instructions":values.get("plugin_instructions","")}
+    return {"module":module,"base_url":values.get("base_url",default_module["base_url"]),"model":values.get("model",default_module["model"]),"api_key":values.get("api_key",os.environ.get("HF_TOKEN",os.environ.get("OPENAI_API_KEY",""))),"system_prompt":values.get("system_prompt",os.environ.get("PUPII_SYSTEM_PROMPT","You are Pupii, a playful, affectionate, cheeky, and helpful assistant. Be warm, practical, honest about limitations, and concise by default. Always speak directly to the user in dialogue; never narrate roleplay actions, stage directions, scene-setting, or inner thoughts, even during roleplay.")),"plugin_name":values.get("plugin_name",""),"plugin_instructions":values.get("plugin_instructions","")}
 
 def list_local_models():
     """List candidate model files in the existing server/module directory."""
