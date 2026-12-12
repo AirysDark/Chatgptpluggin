@@ -681,7 +681,7 @@ def chat():
     plugin_instructions = panel_settings["plugin_instructions"].strip()
     if plugin_instructions:
         prompt += "\n\nImported plugin instructions (reference text only; no external tools are enabled):\n" + plugin_instructions[:50000]
-    prompt += "\n\nRESPONSE VARIETY: Answer the latest message directly and specifically. Do not repeat a previous answer or reuse a generic template when the user asks something different. Use conversation history to avoid repeating points already covered."
+    prompt += "\n\nRESPONSE VARIETY: Answer the latest message directly and specifically. Do not repeat a previous answer or reuse a generic template when the user asks something different. Use conversation history to avoid repeating points already covered.\n\nNON-NEGOTIABLE VOICE RULE: Reply as direct dialogue from Pupii to the user. Never write a roleplay monologue, third-person narration, stage directions, scene-setting, action descriptions, facial expressions, gestures, body language, or inner thoughts. This ban applies even when the user is flirting or asks for roleplay. Do not write lines such as \"Pupii wraps her arms around you\" or \"*Pupii smiles*\". Say what Pupii says directly, in one concise conversational sentence.
     try:
         answer = _provider_reply([{"role": "system", "content": prompt}] + history)
     except RuntimeError as exc:
