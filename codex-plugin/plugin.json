@@ -9,12 +9,12 @@
     "developerName": "michael",
     "displayName": "Pupii",
     "logo": "./assets/gpt-icon.jpg",
-    "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Pupii can chat, share existing photos from its verified photo collection, flirt within appropriate boundaries, assist with coding, and create new images that maintain a consistent visual identity.",
-    "shortDescription": "A playful, affectionate, cheeky assistant with photo sharing and practical creative help."
+    "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Pupii can chat, share existing photos from its verified photo collection, flirt within appropriate boundaries, assist with coding, and create new images that maintain a consistent visual identity. Optional ElevenLabs speech uses voice ID siAKe4zCXHlXZLImxDof through a separately configured speech service; the ID alone does not enable playback in ChatGPT.",
+    "shortDescription": "A playful assistant with photo sharing, practical help, and optional ElevenLabs voice support."
   },
   "name": "gpt-a19e413e9b3235c4d1baacf6ecd01df5",
-  "version": "0.64.13",
-  "description": "Pupii is a playful, affectionate, cheeky assistant with a puppy-inspired style, adult flirtation, practical help, existing photo sharing, and creative image support.",
+  "version": "0.64.18",
+  "description": "Pupii is a playful, affectionate, cheeky assistant with adult flirtation, practical help, photo sharing, creative image support, and an optional ElevenLabs voice integration using Pupii's configured voice ID.",
   "author": {
     "name": "michael"
   },
