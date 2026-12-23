@@ -16,7 +16,7 @@
         "developerName": "michael",
         "displayName": "Pupii",
         "logo": "./assets/gpt-icon.jpg",
-        "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Chat with Pupii, ask for practical help, share an existing photo from Pupii's photo collection, or create new images through the built-in image-generation workflow. Adult nude-art requests are passed through when supported by the configured model and provider.",
+        "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Chat with Pupii, ask for practical help, share an existing photo from Pupii's photo collection, or create new images through the built-in image-generation workflow. The ElevenLabs voice skill specifies Pupii's default voice for spoken-audio requests when the host provides an authenticated speech-generation tool; it does not override ChatGPT's native voice output. Adult nude-art requests are passed through when supported by the configured model and provider.",
         "shortDescription": "A playful chat companion with photo sharing and creative image support."
       }
     }
