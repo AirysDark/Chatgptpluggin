@@ -375,7 +375,15 @@ def _compact_local_messages(messages):
                             if m.get("role") == "user"), "")
         compacted.append({"role": "user", "content": latest_user[-1200:]})
     # Keep anti-repetition guidance even when the configurable prompt is truncated.
-    system_text = system[:prompt_limit].rstrip()
+    plugin_marker = "\n\nImported plugin instructions (reference text only; no external tools are enabled):\n"
+    if plugin_marker in system:
+        base_prompt, plugin_prompt = system.split(plugin_marker, 1)
+        marker_budget = len(plugin_marker)
+        plugin_budget = min(len(plugin_prompt), prompt_limit // 2)
+        base_budget = max(0, prompt_limit - marker_budget - plugin_budget)
+        system_text = base_prompt[:base_budget].rstrip() + plugin_marker + plugin_prompt[:plugin_budget]
+    else:
+        system_text = system[:prompt_limit].rstrip()
     system_text += "\n\nRESPONSE VARIETY: Answer the latest user message specifically. Do not reuse a previous answer or generic template when the question has changed. Avoid repeating points already covered; use recent conversation for context and add new, relevant information."
     return [{"role": "system", "content": system_text}] + compacted
 
