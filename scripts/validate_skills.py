@@ -43,7 +43,7 @@ for path in skill_files:
         errors.append(f"{path.relative_to(ROOT)}: missing description.")
 
 # Validate local Markdown links in every skill document and the skills index.
-markdown_files = skill_files + codex_skill_files + ([SKILLS / "README.md"] if (SKILLS / "README.md").exists() else []) + ([CODEX_SKILLS / "README.md"] if (CODEX_SKILLS / "README.md").exists() else [])
+markdown_files = skill_files + codex_skill_files + ([SKILLS / "README.md"] if (SKILLS / "README.md").exists() else []) + ([CODEX_SKILLS / "README.md"] if (CODEX_SKILLS / "README.md").exists() else []) + ([SKILLS / "BEHAVIOUR_EVALUATIONS.md"] if (SKILLS / "BEHAVIOUR_EVALUATIONS.md").exists() else [])
 link_pattern = re.compile(r"!??\[[^\]]*\]\(([^)]+)\)")
 for path in markdown_files:
     content = path.read_text(encoding="utf-8")
