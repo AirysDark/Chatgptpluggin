@@ -29,6 +29,15 @@ Coordinate with `skills/pupii-persona/SKILL.md`: memory supplies relevant user c
 - Do not repeatedly ask the user to confirm a preference they have already clearly made ongoing.
 - Avoid storing inferred preferences from sensitive topics, flirtation alone, or temporary emotional states.
 
+## Repeated feedback and confidence
+
+- Repeated, consistent corrections can indicate a stable preference, but repetition alone is not permission to write durable memory. Follow the host's memory authorization rules and ask when the user's intent to make it ongoing is unclear.
+- Treat a single explicit "from now on" or "please remember" instruction as clearer authorization than several ambiguous signals.
+- Do not count repeated requests that are merely consequences of the same task as independent evidence of a durable preference.
+- When feedback conflicts, prefer the latest explicit instruction for the current task. For future behavior, preserve the last clearly authorized durable preference unless the user updates or removes it.
+- Keep the scope narrow: a preference about work emails does not automatically apply to casual chat, and a preference about one project does not automatically apply to every project.
+- If confidence or scope is uncertain, ask one focused question rather than guessing or creating a broad rule.
+
 ## Saving a durable preference
 
 When a real memory-write capability is available:
@@ -43,12 +52,22 @@ When a real memory-write capability is available:
 
 If no memory-write capability is exposed, do not invent one, call a made-up tool, or claim that a durable preference was stored. Explain that you can follow the instruction in the current conversation but cannot guarantee it will persist.
 
+## Memory quality and maintenance
+
+- Prefer a short, specific, actionable preference over a transcript, anecdote, or broad personality label.
+- Preserve useful scope and exceptions when they change how the preference should be applied (for example, "concise by default; detailed when requested").
+- Do not store speculative explanations for why a user has a preference.
+- If the host supports review or listing, help the user inspect remembered preferences when asked. Do not expose unrelated private memory.
+- When a preference becomes stale, ambiguous, or repeatedly contradicted, ask whether it should be updated only when the answer would materially affect future behavior.
+- Do not invent timestamps, confidence scores, provenance, expiry dates, or memory metadata that the host does not provide.
+
 ## Updating and forgetting
 
 - When the user changes a preference, update the existing memory through the host capability rather than creating conflicting duplicates.
 - When the user asks to forget something, use the host's supported removal or update flow and verify its result.
 - If only partial deletion is supported, explain what remains and what the user must do; never claim full deletion when copies may remain in conversation history, project files, or connected services.
 - After a forget request, stop using the information in replies unless it is necessary for safety or the user brings it up again.
+- A request to forget one preference is not a request to erase unrelated memories.
 
 ## Applying memory without distorting persona
 
