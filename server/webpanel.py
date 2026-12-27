@@ -2,8 +2,9 @@
 from __future__ import annotations
 import hashlib, hmac, json, os, secrets, sqlite3, time, io, zipfile
 from pathlib import Path
+from urllib.parse import urlsplit
 from functools import wraps
-from flask import request, jsonify, redirect, render_template_string, make_response, session, url_for
+from flask import request, jsonify, redirect, render_template_string, make_response, session, url_for, send_from_directory
 
 APP_DIR = Path(__file__).resolve().parent
 MODULE_DIR = (APP_DIR / 'module').resolve()
@@ -330,5 +331,142 @@ def register_admin_panel(app):
             viewer, log_text=log_text, log_path=str(ERROR_LOG_PATH),
             available=log_available
         )
+
+
+
+    # Local GGUF dashboard. All control routes are protected by the existing admin session.
+    def _docs_admin():
+        user = _admin()
+        if user is None:
+            return None, (jsonify({"ok": False, "error": "Administrator sign-in required."}), 401)
+        if user["must_change"]:
+            return None, (jsonify({"ok": False, "error": "Change the default administrator password first."}), 403)
+        return user, None
+
+    def _docs_origin_ok():
+        origin = request.headers.get("Origin", "")
+        return not origin or urlsplit(origin).netloc == request.host
+
+    @app.get("/docs")
+    def local_docs_page():
+        user = _admin()
+        if user is None or user["must_change"]:
+            return redirect("/")
+        return send_from_directory(str(APP_DIR.parent / "docs"), "index.html")
+
+    @app.get("/docs/api/status")
+    def local_docs_status():
+        user, error = _docs_admin()
+        if error:
+            return error
+        import importlib.util
+        from app import _LOCAL_MODEL_CACHE
+        settings = _settings()
+        try:
+            runtime_available = importlib.util.find_spec("llama_cpp") is not None
+        except (ImportError, ValueError):
+            runtime_available = False
+        instance = _LOCAL_MODEL_CACHE.get("instance")
+        return jsonify({
+            "ok": True,
+            "runtime_available": runtime_available,
+            "selected_model": settings["model"] if settings["module"] == "local" else "",
+            "module": settings["module"],
+            "available_models": list_local_models(),
+            "loaded_model": Path(_LOCAL_MODEL_CACHE.get("path") or "").name if instance else "",
+            "model_loaded": instance is not None,
+            "plugin_name": settings["plugin_name"],
+            "plugin_instructions": settings["plugin_instructions"],
+            "plugin_instruction_chars": len(settings["plugin_instructions"]),
+        })
+
+    @app.post("/docs/api/configure")
+    def local_docs_configure():
+        user, error = _docs_admin()
+        if error:
+            return error
+        if not _docs_origin_ok():
+            return jsonify({"ok": False, "error": "Cross-origin request rejected."}), 403
+        body = request.get_json(silent=True) or {}
+        model = str(body.get("model", "")).strip()
+        if model not in list_local_models():
+            return jsonify({"ok": False, "error": "Choose an existing GGUF file from server/module."}), 400
+        _save({"module": "local", "base_url": "", "model": model})
+        return jsonify({"ok": True, "selected_model": model})
+
+    @app.post("/docs/api/plugin")
+    def local_docs_plugin():
+        user, error = _docs_admin()
+        if error:
+            return error
+        if not _docs_origin_ok():
+            return jsonify({"ok": False, "error": "Cross-origin request rejected."}), 403
+        body = request.get_json(silent=True) or {}
+        name = str(body.get("name", "")).strip()[:120]
+        instructions = str(body.get("instructions", "")).strip()
+        if len(instructions) > 50000:
+            return jsonify({"ok": False, "error": "Plugin instructions must be 50,000 characters or fewer."}), 413
+        _save({"plugin_name": name, "plugin_instructions": instructions})
+        return jsonify({
+            "ok": True,
+            "plugin_name": name,
+            "plugin_instruction_chars": len(instructions),
+            "message": "Plugin instructions saved and will be included in future chat prompts."
+        })
+
+    @app.post("/docs/api/start")
+    def local_docs_start():
+        user, error = _docs_admin()
+        if error:
+            return error
+        if not _docs_origin_ok():
+            return jsonify({"ok": False, "error": "Cross-origin request rejected."}), 403
+        settings = _settings()
+        if settings["module"] != "local" or settings["model"] not in list_local_models():
+            return jsonify({"ok": False, "error": "Select an existing GGUF model first."}), 400
+        try:
+            from app import DEFAULT_SYSTEM_PROMPT, _local_reply
+            system_prompt = (settings["system_prompt"] or DEFAULT_SYSTEM_PROMPT).strip()
+            if settings["plugin_instructions"]:
+                system_prompt += (
+                    "\n\nImported plugin instructions (reference text only; no external tools are enabled):\n"
+                    + settings["plugin_instructions"][:50000]
+                )
+            warmup = _local_reply([
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": "Reply with READY only."}
+            ])
+            return jsonify({
+                "ok": True,
+                "loaded_model": settings["model"],
+                "warmup_reply": warmup[:240],
+                "plugin_instructions_loaded": bool(settings["plugin_instructions"]),
+                "message": "GGUF model loaded and test inference completed in this server worker."
+            })
+        except Exception as exc:
+            app.logger.exception("Docs dashboard could not start local model.")
+            return jsonify({"ok": False, "error": str(exc)[:500]}), 502
+
+    @app.post("/docs/api/stop")
+    def local_docs_stop():
+        user, error = _docs_admin()
+        if error:
+            return error
+        if not _docs_origin_ok():
+            return jsonify({"ok": False, "error": "Cross-origin request rejected."}), 403
+        from app import _LOCAL_MODEL_CACHE, _LOCAL_MODEL_LOCK, _LOCAL_SYSTEM_TOKEN_CACHE
+        with _LOCAL_MODEL_LOCK:
+            instance = _LOCAL_MODEL_CACHE.get("instance")
+            if instance is not None:
+                close = getattr(instance, "close", None)
+                if callable(close):
+                    try:
+                        close()
+                    except Exception:
+                        app.logger.exception("Could not close the local llama.cpp instance cleanly.")
+            _LOCAL_MODEL_CACHE.update(path=None, mtime=None, size=None, instance=None)
+            _LOCAL_SYSTEM_TOKEN_CACHE.update(instance=None, content=None, tokens=None)
+        return jsonify({"ok": True, "message": "Local model unloaded from this worker."})
+
 
     _connect().close()
