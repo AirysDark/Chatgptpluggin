@@ -31,15 +31,11 @@ The optional **OpenAI-compatible API** backend remains available in Settings for
 
 **Image generation is configured separately.** This server's chat endpoint does not implement image generation or plugin tool execution, so the app's Image mode still uses the separately configured hosted Images API or Stable Diffusion WebUI/Forge backend.
 
-## Importing plugin packages
+## Agent Skills and app integration
 
-Tap **🧩 Plugins** in the app and choose a plugin file from Android's document picker.
+The repository's eight Agent Skills are documented in [../skills/README.md](../skills/README.md). The current Android app does **not** include a plugin ZIP importer or dynamically load the repository's `skills/` directory. Its chat requests use the bundled `app/src/main/assets/pupii_system_prompt.txt` as the system prompt.
 
-- **Recommended:** import a ZIP bundle containing `plugin.json` at the root and Agent Skill files such as `skills/pupii-persona/SKILL.md`. The importer reads the manifest and up to 20 skill files (2 MB maximum).
-- A standalone `plugin.json` can be imported for its name and description, but it does not contain the skill instructions.
-- Imported plugin instructions are saved locally and included with chat requests. With the AI Server backend, the app passes them as additional message context because the app endpoint accepts user-message context rather than a system-role message. With the OpenAI-compatible backend, they are appended to the system prompt.
-- The importer treats plugin content as text instructions and never executes code from the package. Imported skills can guide the model, but they do not automatically grant tools, credentials, or access to ChatGPT's private runtime.
-- **Legacy ChatGPT plugins that declare OpenAPI actions are not yet executed by this importer.** Those need a separate, permissioned API-tool runtime and compatible API specifications. Importing a manifest alone cannot make its remote actions work.
+This means changes to `skills/*/SKILL.md` or either plugin manifest do not automatically change Android chat behaviour. To make those skills active in the Android app, a separate, tested skill-package import or server-side skill-loading integration must be implemented. Importing a manifest alone would not grant tools, credentials, persistent memory, or API access.
 
 ## Image generation in chat
 
