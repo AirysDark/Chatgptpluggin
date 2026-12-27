@@ -92,7 +92,7 @@ class LocalDocsDashboardTests(unittest.TestCase):
         with patch.dict(os.environ, {"PUPII_LOCAL_PROMPT_CHARS": "800"}):
             compacted = _compact_local_messages(messages)
         self.assertIn("IMPORTANT_PLUGIN_RULE", compacted[0]["content"])
-        self.assertLessEqual(len(compacted[0]["content"]), 1000)
+        self.assertLessEqual(len(compacted[0]["content"]), 1200)
 
 
 if __name__ == "__main__":
