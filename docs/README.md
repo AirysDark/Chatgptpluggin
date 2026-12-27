@@ -26,4 +26,3 @@ Model memory is per worker. A worker restart unloads its model; the first subseq
 
 ## Live chat server
 
-The public website links directly to the existing Railway server admin page. That page is the live chat server's administration/sign-in entry point. The public website does not replace or duplicate the existing server admin interface. Keep administrator credentials on the server and never embed them in the public GitHub Pages site.
