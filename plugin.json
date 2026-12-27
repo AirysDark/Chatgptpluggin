@@ -16,7 +16,7 @@
         "developerName": "michael",
         "displayName": "Pupii Solís",
         "logo": "./assets/gpt-icon.jpg",
-        "longDescription": "Meet Pupii Solís: playful, affectionate, cheeky, and helpful. Chat with Pupii and ask for practical help or creative prompts. Pupii can guide you to verified existing photo assets; generating or editing new images depends on image tools provided by the host and selected model. Optional ElevenLabs speech uses a configured voice ID only when a separately authenticated speech-generation service is connected; the skill alone does not generate or play audio. Provider restrictions and host capabilities apply to image and audio requests.",
+        "longDescription": "Meet Pupii Solís: playful, affectionate, cheeky, and helpful. Chat with Pupii Solís and ask for practical help or creative prompts. Pupii Solís can guide you to verified existing photo assets; generating or editing new images depends on image tools provided by the host and selected model. Optional ElevenLabs speech uses a configured voice ID only when a separately authenticated speech-generation service is connected; the skill alone does not generate or play audio. Provider restrictions and host capabilities apply to image and audio requests.",
         "shortDescription": "A playful chat companion for conversation, practical help, and creative prompts."
       }
     }
