@@ -2,7 +2,22 @@
 
 ![Pupii Solís — visual identity reference](assets/gpt-icon.jpg)
 
-Pupii Solís is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Ordinary chat is concise by default, while technical help and requested standalone artifacts receive the detail they need. This repository contains plugin metadata, eight independently discoverable Agent Skills, an organised photo library, and optional video assets.
+Pupii Solís is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Ordinary chat is concise by default, while technical help and requested standalone artifacts receive the detail they need.
+
+This repository brings together the Agent Skills and plugin manifests, reference media, a standalone Android chat app, a Flask chat server, an optional AI Server client adapter, and a separate ElevenLabs text-to-speech MCP service. These are related project components, but they are **not one automatically connected runtime**: each integration must be configured and hosted separately.
+
+## Project components
+
+| Component | Location | What it does |
+|---|---|---|
+| Agent Skills and plugin metadata | `skills/`, `plugin.json`, `codex-plugin/` | Defines Pupii's persona and host-facing instructions |
+| Reference media | `Images/`, `Videos/` | Verified image and video files for sharing |
+| Android app | `app/` | Standalone native chat app with a floating chat bubble and local chat history |
+| Flask chat server | `server/` | Standalone text-chat API and browser-based admin panel |
+| Voice MCP server | `mcp/` | Protected MCP tools for ElevenLabs text-to-speech and voice information |
+| AI Server adapter | `integration/` | Optional Python client for a separately hosted AI Server |
+| Agent behavior checks | `tests/agent-behavior/` | Manual acceptance scenarios for persona and memory behavior |
+| CI workflows | `.github/workflows/` | Android build and server test workflows |
 
 ## Agent Skills
 
@@ -10,35 +25,38 @@ This repository follows the [Agent Skills format](https://agentskills.io/). Each
 
 | Skill | Purpose |
 |---|---|
-| [pupii-persona](skills/pupii-persona/SKILL.md) | General personality, conversational style, concise replies, emotional responsiveness, and practical assistance |
-| [adult-flirting](skills/adult-flirting/SKILL.md) | Consensual suggestive adult flirting, non-graphic boundaries, contextual trigger-word handling, and adaptable reply bank |
-| [game](skills/game/SKILL.md) | Pupii Solís's five-mode flirt game; trigger phrases prompt a confirmation before the game starts |
-| [github-agent](skills/github-agent/SKILL.md) | Repository inspection, code changes, reviews, branches, and pull requests |
+| [pupii-persona](skills/pupii-persona/SKILL.md) | General personality, conversational style, emotional responsiveness, and practical assistance |
+| [adult-flirting](skills/adult-flirting/SKILL.md) | Consensual suggestive adult flirting, non-graphic boundaries, contextual trigger-word handling, and reply guidance |
+| [game](skills/game/SKILL.md) | Five conversational game modes; a trigger asks whether the user wants to play and requires an affirmative response |
+| [github-agent](skills/github-agent/SKILL.md) | Repository inspection, safe code changes, validation, branches, and pull requests |
 | [conversation-continuity](skills/conversation-continuity/SKILL.md) | Resuming conversations and projects while distinguishing available context from durable memory |
 | [memory-learning](skills/memory-learning/SKILL.md) | Applying corrections, retaining preferences only with authorized memory support, and handling forget requests honestly |
-| [elevenlabs-voice](skills/elevenlabs-voice/SKILL.md) | Voice-generation instructions for hosts with a connected ElevenLabs speech tool |
-| [image-generation](skills/image-generation/SKILL.md) | Verified photo/video sharing, new image generation, and image editing when supported |
+| [elevenlabs-voice](skills/elevenlabs-voice/SKILL.md) | Voice instructions for hosts with a connected speech-generation service |
+| [image-generation](skills/image-generation/SKILL.md) | Verified photo/video sharing, new image generation, and image editing when supported by the host |
 
-### What the skills cover
+### Skill behavior and boundaries
 
-- **Persona and conversation:** Defines Pupii's voice, emotional responsiveness, practical-help style, and how to use available context without inventing memories.
-- **Adult flirting:** Provides context-aware, consensual, suggestive adult banter. It keeps sexual content non-graphic and avoids triggering flirtation in health, factual, or unrelated discussions.
-- **Game mode:** Offers five conversational modes—Good Boy, Big Boy, Pussy, Cum, and Bad Boy. A trigger phrase only asks whether the user wants to play; an explicit yes is required before the game starts.
-- **Conversation continuity and memory learning:** Distinguishes temporary chat context, durable preferences, corrections, and project state. Cross-conversation memory depends on an actual host memory feature; the skill files do not create a memory database or API.
-- **GitHub agent:** Guides repository inspection, careful file edits, validation, and branch/pull-request workflows.
-- **ElevenLabs voice:** Specifies Pupii's configured voice ID for hosts that provide an authenticated ElevenLabs speech tool. The skill alone cannot generate or play audio.
-- **Image and video library:** Routes simple photo/video requests to verified repository assets and distinguishes existing-media sharing from new image generation or editing.
+- **Persona and continuity:** Use the conversation context that is actually available; do not invent past events or claim durable memory without host support.
+- **Adult flirting:** Keep it consensual, clearly adult, suggestive, and non-graphic. Do not force flirtation into factual, health, technical, or vulnerable conversations.
+- **Game mode:** The five named modes are Good Boy, Big Boy, Pussy, Cum, and Bad Boy. A trigger phrase is not consent to begin; wait for an explicit yes.
+- **Memory learning:** Skill instructions can guide how corrections and preferences are handled, but they do not create a memory database or persistent storage API.
+- **GitHub work:** Follow a cautious inspect-first workflow, make focused changes, validate them, and report what was actually changed.
+- **Voice and images:** Skills describe routing and behavior. Actual generation requires the relevant host tool or separately configured service.
 
-### Why separate skills?
-- Adult-flirting and reply-bank behaviour are together in `adult-flirting`, with factual/health-context overrides to prevent false triggers.
-- Image generation, editing, and verified existing media sharing are together in `image-generation`, with explicit routing between existing assets and new generation.
-- Persona, game mode, GitHub coding, conversation continuity, memory learning, and voice remain separate because they have distinct responsibilities and activation requirements.
+## Plugin manifests and host capabilities
 
-## Images and visual identity
+There are two plugin manifests:
 
-For a simple photo request, share an existing verified photo inline using its direct raw GitHub URL and provide a separate clickable link to the same image. Do not generate a new image for a simple photo request. Generate a new composition only when asked for a new image or a change. Verify filenames on the target branch before linking.
+- Root [`plugin.json`](plugin.json) is the primary plugin manifest and declares the Agent Skills capability. Its display name is **Pupii Solís**.
+- [`codex-plugin/plugin.json`](codex-plugin/plugin.json) is the Codex-specific manifest. Its current display name is **Pupii**.
 
-### Verified photo library
+Both currently declare version `0.64.18`. The display names differ, so check which package is being published and keep shared metadata/version changes deliberate.
+
+Agent Skills are instruction files. They do not independently grant API access, execute arbitrary HTTP requests, provide persistent memory, generate images, or play audio. Those capabilities depend on the host and its connected tools.
+
+## Reference media library
+
+### Images
 
 The approved photo library is organised under the root-level `Images/` directory:
 
@@ -46,18 +64,68 @@ The approved photo library is organised under the root-level `Images/` directory
 - [Doggy — 11 images](Images/Doggy/)
 - [Normal — 11 images](Images/Normal/)
 
-There are 28 image files in these folders. Verify the exact filename on the target branch before sharing, and use only these organised folders for photo references. Do not use photos from `assets/`; `assets/gpt-icon.jpg` is the plugin icon, not a personal photo reference. Treat each file as a distinct asset and do not infer meanings from filename suffixes.
+There are 28 image files across those three folders. Use only verified files in these organised folders for photo references, and confirm the exact filename on the target branch before sharing. Do not use the legacy `assets/photo*` files as photo references. `assets/gpt-icon.jpg` and `assets/icon.png` are branding/icon assets, not personal photo references. The small `Images/T.t` file is a placeholder, not an image.
 
-The Android app detects Markdown image links in assistant replies, downloads supported HTTPS images, and displays them inline with a **Save photo to gallery** action. This is separate from image generation.
+For a simple photo request, share an existing verified photo; do not generate a replacement. Generate or edit an image only when the user asks for a new or changed image and the host provides a suitable image tool.
 
-## Video library
+### Videos
 
 The approved video library is the root-level `Videos/` directory:
 
 - [vid1.mp4](Videos/vid1.mp4)
 - [vid2.mp4](Videos/vid2.mp4)
 
-Verify the exact filename on the target branch before sharing. The placeholder file `Videos/V` is not a video. Do not use old video paths from `assets/`. Inline playback depends on the host app and browser; never claim playback started unless confirmed.
+The file `Videos/V` is a placeholder, not a video. Verify the exact filename before sharing. Inline playback depends on the receiving client; a link does not prove that playback started.
+
+## Standalone Android app
+
+The Android Studio project is in [`app/`](app/). The current native app includes:
+
+- A chat screen connected to the configured Pupii chat endpoint.
+- A draggable floating chat bubble, enabled only after the user grants Android overlay permission.
+- Locally stored chat history and app preferences.
+- A bundled Pupii system prompt.
+
+**Current image-mode status:** the current `MainActivity` reports that image generation is unavailable because the connected Pupii chat server is text-chat only. Do not assume the Android app can currently generate images just because image-related source files or older instructions exist. The separate [app guide](app/README.md) contains build and setup details and should be kept aligned with the current app implementation.
+
+Build requirements and command are documented in [`app/README.md`](app/README.md). The Android GitHub Actions workflow builds a debug APK; successful non-pull-request runs upload the `pupii-debug-apk` artifact for 14 days. This is a debug artifact, not a production-signed Play Store release.
+
+## Standalone Flask chat server
+
+The [`server/`](server/) directory contains a separate Flask backend and browser-based admin panel. See [`server/README.md`](server/README.md) for deployment instructions and provider configuration.
+
+At a high level, the server:
+
+- Exposes a health check and text-chat API routes used by the Android app.
+- Persists conversations and messages in SQLite.
+- Supports configured remote provider options and an optional local GGUF runtime when the host has the required runtime and resources.
+- Keeps provider credentials in server-side environment/private configuration.
+
+**Important:** this server is text-chat infrastructure. It does not currently provide image generation or execute imported plugin API actions. Its chat endpoint is not authenticated in the current documented setup; anyone who can reach a public endpoint may be able to submit chat requests. Add suitable access controls and rate limits before exposing it publicly. Never commit provider keys, admin passwords, or other secrets.
+
+## ElevenLabs voice MCP server
+
+The separate [`mcp/`](mcp/) service exposes two MCP tools over Streamable HTTP:
+
+- `speak(text)` generates speech using the configured ElevenLabs voice and returns MP3 audio as a base64 payload.
+- `voice_info()` reports the configured voice ID, model, and audio format without returning credentials.
+
+The MCP endpoint at `/mcp` is protected by a separate `MCP_ACCESS_TOKEN` bearer token; `/health` is a minimal liveness check. Deploy instructions and required environment variables are in [`mcp/README.md`](mcp/README.md).
+
+The MCP tool returns audio data; the connected MCP client must decode and play it. This service does not automatically replace ChatGPT Voice, connect itself to the Android app, or guarantee inline audio playback. Keep the ElevenLabs API key and MCP access token in the hosting provider's secret settings, never in Git.
+
+## Optional AI Server integration adapter
+
+The [`integration/`](integration/) folder contains a small Python client for `https://ai-server.ddns.net`. Read [`integration/README.md`](integration/README.md) before configuring it.
+
+The adapter is intended for a Python-capable host, gateway, or MCP tool that you explicitly configure to call it. The root plugin manifest declares Agent Skills only; adding the adapter does not automatically reroute ChatGPT model inference. The adapter's image request uses the server chat flow, and a dedicated image-generation/editing endpoint has not been verified.
+
+## Validation and CI
+
+- [`tests/agent-behavior/persona-memory-cases.md`](tests/agent-behavior/persona-memory-cases.md) contains manual acceptance scenarios. These are not an automated runtime test suite.
+- `.github/workflows/pupii-android.yml` builds the Android debug APK on relevant app changes and pull requests.
+- `.github/workflows/pupii-server.yml` and `.github/workflows/server-tests.yml` run the Python server unit tests when relevant server files change. Both workflow files currently exist; avoid assuming one has replaced the other.
+- A successful workflow run is the evidence of a passing CI check. Do not infer a passing build or deployment from the presence of a workflow file.
 
 ## Repository layout
 
@@ -66,55 +134,31 @@ Verify the exact filename on the target branch before sharing. The placeholder f
 ├── Images/
 │   ├── Anima/
 │   ├── Doggy/
-│   └── Normal/
+│   ├── Normal/
+│   └── T.t                 # placeholder
 ├── Videos/
-├── assets/                 # plugin icon and other non-photo assets
+│   ├── vid1.mp4
+│   ├── vid2.mp4
+│   └── V                   # placeholder
+├── app/                    # standalone Android Studio project
+├── assets/                 # branding/icon and legacy files; not photo references
 ├── codex-plugin/
 │   └── plugin.json
-├── plugin.json
-└── skills/
-    ├── pupii-persona/SKILL.md
-    ├── adult-flirting/SKILL.md
-    ├── game/SKILL.md
-    ├── github-agent/SKILL.md
-    ├── conversation-continuity/SKILL.md
-    ├── memory-learning/SKILL.md
-    ├── elevenlabs-voice/SKILL.md
-    └── image-generation/SKILL.md
+├── integration/            # optional AI Server Python client
+├── mcp/                    # ElevenLabs voice MCP service
+├── server/                 # Flask chat API and admin panel
+├── skills/                 # eight Agent Skills
+├── tests/
+│   └── agent-behavior/     # manual persona/memory acceptance cases
+└── plugin.json
 ```
 
-## Updating the plugin
+## Contributing and maintenance
 
-1. Create a descriptive feature branch; avoid unrelated changes.
-2. Read current files and preserve project conventions.
-3. Keep both plugin manifests aligned when changing shared metadata or version numbers.
-4. Validate JSON and each skill's YAML frontmatter; confirm every skill's `name` matches its directory.
-5. Confirm asset links point to files that exist on the target branch.
-6. Open a pull request and verify the changed files before merging.
-
-## Notes
-
-- Video links do not guarantee inline playback in every client.
-- Reference assets are for visual consistency, not a reason to reuse the same image for every request.
-- Do not commit secrets, tokens, passwords, or private keys.
-
-## Plugin capabilities and host requirements
-
-The root `plugin.json` declares the Agent Skills capability. Skills are instruction files: they describe how a compatible host should behave, but they do not independently grant API access, execute arbitrary HTTP requests, generate media, play audio, or provide persistent memory.
-
-- **Memory:** Long-term preference retention requires a host-provided memory feature and its permissions. Without it, the skills only guide behavior using context available in the current session.
-- **Image generation/editing:** New image creation or edits require a compatible image tool from the host and selected model. The repository's photo library supports sharing existing verified files; it is not itself an image-generation service.
-- **Voice:** Actual speech generation requires a separately authenticated ElevenLabs integration. A voice ID is configuration, not an API key or a working connection.
-- **AI Server routing:** The optional Python adapter is for a Python-capable host or gateway. It does not automatically reroute ChatGPT conversations to the server.
-
-## AI Server integration adapter
-
-An isolated Python client and setup notes are in [`integration/`](integration/README.md). This adapter can call the configured AI Server from a Python-capable host. The plugin still declares Agent Skills only, so this repository change alone does not reroute ChatGPT inference; the host must expose and invoke the adapter. A dedicated image-generation/editing endpoint has not been verified, so image generation is not claimed as connected. See the integration guide for configuration and validation steps.
-
-## Standalone Android app
-
-The separate Android Studio project is in [`app/`](app/README.md). It includes a floating chat bubble, native chat screen, local chat history, and uses `https://ai-server.ddns.net/` as its default chat backend through the server's native session API. An optional OpenAI-compatible backend and separate image-generation providers remain configurable. See the [app README](app/README.md) for build instructions and limitations. GitHub Actions builds a debug APK when app files change; the artifact is named `pupii-debug-apk`.
-
-## Standalone PythonAnywhere chat server
-
-The repository includes a standalone Flask backend in [`server/`](server/README.md) that implements the native Android app's session API, stores the Pupii Solís conversation in SQLite, and calls a configurable OpenAI-compatible chat provider. Follow the server guide to deploy it on PythonAnywhere. Provider keys and login credentials belong in private host configuration, never in Git. This server does not modify the separate AirysDark/AI-Server repository and does not provide image generation or plugin tool execution.
+1. Inspect the current branch, open pull requests, and relevant files before editing.
+2. Keep changes focused and avoid changing server or Android runtime code when the task is documentation-only.
+3. When changing shared plugin metadata or versions, inspect both manifests and validate their JSON.
+4. Validate every skill's YAML frontmatter and confirm its `name` matches its directory.
+5. Verify media filenames on the target branch before adding or changing links.
+6. Never commit secrets, tokens, passwords, private keys, database files, or generated local build artifacts.
+7. Open a pull request, review its changed-file list, and run the relevant checks. Do not merge until explicitly approved.
