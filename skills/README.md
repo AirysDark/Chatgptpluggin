@@ -32,6 +32,10 @@ This folder contains the eight standalone Agent Skills used as instruction modul
 - **Android app:** the current app reads the bundled `app/app/src/main/assets/pupii_system_prompt.txt`; it does not dynamically load this directory. A host-specific import/runtime integration is required before repository skills affect Android chat.
 - **Other hosts:** verify their own skill discovery, tool permissions, and memory support. Do not assume a manifest or a cross-link makes a tool available.
 
+## Behavioural evaluations
+
+Use [BEHAVIOUR_EVALUATIONS.md](BEHAVIOUR_EVALUATIONS.md) to manually test skill selection, cross-skill precedence, consent and safety boundaries, memory honesty, media/tool availability, and the agent-only project scope. These checks are separate from structural validation and must be run against the configured ChatGPT agent.
+
 ## Maintenance
 
 Run `python scripts/validate_skills.py` before publishing skill changes. The validator checks skill frontmatter and directory names, relative Markdown links, and both plugin manifests.
