@@ -28,36 +28,37 @@ This repository follows the [Agent Skills format](https://agentskills.io/). Each
 
 For a simple photo request, share an existing verified photo inline using its direct raw GitHub URL and provide a separate clickable link to the same image. Do not generate a new image for a simple photo request. Generate a new composition only when asked for a new image or a change. Verify filenames on the target branch before linking.
 
-### Current photo asset filenames
+### Verified photo library
 
-- [photo1.jpg](assets/photo1.jpg)
-- [photo1d.png](assets/photo1d.png)
-- [photo1dn.jpg](assets/photo1dn.jpg)
-- [photo1n.jpg](assets/photo1n.jpg)
-- [photo2d.jpg](assets/photo2d.jpg)
-- [photo2dn.jpg](assets/photo2dn.jpg)
-- [photo2n.jpg](assets/photo2n.jpg)
-- [photo2n.png](assets/photo2n.png)
-- [photo3.png](assets/photo3.png)
-- [photo3d.jpg](assets/photo3d.jpg)
-- [photo4.jpg](assets/photo4.jpg)
-- [photo4d.jpg](assets/photo4d.jpg)
-- [photo5.jpg](assets/photo5.jpg)
-- [photo5d.jpg](assets/photo5d.jpg)
-- [photo6.jpg](assets/photo6.jpg)
-- [photo6d.jpg](assets/photo6d.jpg)
+The approved photo library is organised under the root-level `Images/` directory:
 
-The Android app detects Markdown image links in assistant replies, downloads supported HTTPS images, and displays them inline with a **Save photo to gallery** action. This is separate from image generation. Treat every filename as a distinct asset; do not infer suffix meanings. `assets/gpt-icon.jpg` is the plugin icon, not automatically a personal photo reference.
+- [Anima — 6 images](Images/Anima/)
+- [Doggy — 11 images](Images/Doggy/)
+- [Normal — 11 images](Images/Normal/)
 
-## Introduction and video library
+There are 28 image files in these folders. Verify the exact filename on the target branch before sharing, and use only these organised folders for photo references. Do not use photos from `assets/`; `assets/gpt-icon.jpg` is the plugin icon, not a personal photo reference. Treat each file as a distinct asset and do not infer meanings from filename suffixes.
 
-Verify the target branch and exact filename before sharing videos because assets may have been removed or renamed. Known filenames to check include `assets/intro.mp4` and `assets/video1.mp4` through `assets/video6.mp4`. Inline playback depends on the host app and browser; never claim playback started unless confirmed.
+The Android app detects Markdown image links in assistant replies, downloads supported HTTPS images, and displays them inline with a **Save photo to gallery** action. This is separate from image generation.
+
+## Video library
+
+The approved video library is the root-level `Videos/` directory:
+
+- [vid1.mp4](Videos/vid1.mp4)
+- [vid2.mp4](Videos/vid2.mp4)
+
+Verify the exact filename on the target branch before sharing. The placeholder file `Videos/V` is not a video. Do not use old video paths from `assets/`. Inline playback depends on the host app and browser; never claim playback started unless confirmed.
 
 ## Repository layout
 
 ```text
 .
-├── assets/
+├── Images/
+│   ├── Anima/
+│   ├── Doggy/
+│   └── Normal/
+├── Videos/
+├── assets/                 # plugin icon and other non-photo assets
 ├── codex-plugin/
 │   └── plugin.json
 ├── plugin.json
@@ -66,6 +67,9 @@ Verify the target branch and exact filename before sharing videos because assets
     ├── adult-flirting/SKILL.md
     ├── game/SKILL.md
     ├── github-agent/SKILL.md
+    ├── conversation-continuity/SKILL.md
+    ├── memory-learning/SKILL.md
+    ├── elevenlabs-voice/SKILL.md
     └── image-generation/SKILL.md
 ```
 
