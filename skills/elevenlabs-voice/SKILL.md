@@ -1,5 +1,5 @@
 ---
-name: elevenlabs-pupii-voice
+name: elevenlabs-voice
 description: Use Pupii's configured ElevenLabs voice when the user requests spoken audio, voice samples, or an audio version of a reply. This skill only applies when an ElevenLabs speech-generation tool is available in the host.
 ---
 
