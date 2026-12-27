@@ -20,8 +20,11 @@ class AIServerError(RuntimeError):
 
 
 class AIServerClient:
-    def __init__(self, base_url: str | None = None, timeout: float = 30.0):
-        self.base_url = (base_url or os.getenv("PUPII_AI_SERVER_URL", "https://ai-server.ddns.net")).rstrip("/")
+    def __init__(self, base_url: str | None = None, timeout: float = 30.0, api_key: str | None = None):
+        configured_url = base_url or os.getenv("PUPII_AI_SERVER_URL")
+        self.base_url = (configured_url or "https://ai-server.ddns.net").rstrip("/")
+        # Never send a key to the built-in default host; the URL must be chosen explicitly.
+        self.api_key = (api_key or os.getenv("PUPII_API_KEY")) if configured_url else None
         self.timeout = timeout
         self._cookies = http.cookiejar.CookieJar()
         self._opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self._cookies))
@@ -33,6 +36,8 @@ class AIServerClient:
         url = self.base_url + path
         data = None if payload is None else json.dumps(payload).encode("utf-8")
         headers = {"Accept": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = "Bearer " + self.api_key
         if data is not None:
             headers["Content-Type"] = "application/json"
         request = urllib.request.Request(url, data=data, headers=headers, method="POST" if data is not None else "GET")

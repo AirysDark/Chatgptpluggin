@@ -29,6 +29,10 @@ print(reply)
 
 The cookie jar is in-memory for the client instance. The client raises an error on HTTP/network failures and never silently falls back to another model.
 
+## Authentication
+
+The Pupii server in `server/` requires an API key or a login session for chat. Set `PUPII_AI_SERVER_URL` and `PUPII_API_KEY`, or call `login()`. See [`server/AUTHENTICATION.md`](../server/AUTHENTICATION.md).
+
 ## Chat and images
 
 - Chat uses `POST /api/auth/login` followed by `POST /chat`, preserving session cookies.

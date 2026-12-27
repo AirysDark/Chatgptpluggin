@@ -7,6 +7,7 @@ from unittest.mock import patch
 _TEST_DIR = tempfile.mkdtemp(prefix="pupii-docs-test-")
 os.environ["PUPII_DATA_DIR"] = _TEST_DIR
 
+import support
 from app import app
 import webpanel
 
@@ -15,22 +16,15 @@ class LocalDocsDashboardTests(unittest.TestCase):
     def setUp(self):
         app.config.update(TESTING=True)
         self.client = app.test_client()
-        db = webpanel._connect()
-        try:
-            db.execute("UPDATE admin_users SET password_hash=?, must_change=1",
-                       (webpanel._hash("admin"),))
-            db.execute("DELETE FROM admin_sessions")
-            db.commit()
-        finally:
-            db.close()
+        support.reset_state()
 
     def login_admin(self):
         response = self.client.post("/admin/login",
-                                    data={"username": "admin", "password": "admin"})
+                                    data={"username": "admin", "password": support.SETUP_PASSWORD})
         self.assertIn(response.status_code, (302, 303))
         response = self.client.post("/admin/change-password",
-                                    data={"password": "a-long-test-password",
-                                          "confirm": "a-long-test-password"})
+                                    data={"password": support.NEW_PASSWORD,
+                                          "confirm": support.NEW_PASSWORD})
         self.assertEqual(response.status_code, 200)
 
     def test_docs_page_requires_admin_login(self):

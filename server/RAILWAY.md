@@ -25,30 +25,29 @@ PUPII_DATA_DIR=/data
 
 The app stores its SQLite database and rotating error log under this directory. Without a mounted volume, data written to the container filesystem may be lost on redeploy/restart.
 
-## 3. Generate a public domain and verify
+## 3. Verify (after section 4)
 
-In the service's **Networking** settings, generate a Railway domain. Once deployment is healthy, open:
+After generating a domain in the service's **Networking** settings, open:
 
 - `https://YOUR-RAILWAY-DOMAIN/api/health` — expected JSON: `{"ok":true,"service":"pupii-server"}`
 - `https://YOUR-RAILWAY-DOMAIN/` — administrator sign-in page
-- `https://YOUR-RAILWAY-DOMAIN/docs` — Local Llama Studio dashboard
+- `https://YOUR-RAILWAY-DOMAIN/docs` — Local Llama Studio dashboard (after admin sign-in)
 
 The `/docs` dashboard must be opened on the Railway domain, not the GitHub Pages copy. Its API calls use same-origin paths and its administrator session cookie is intentionally same-site. The GitHub Pages copy cannot call these private Flask routes as if they were hosted on Pages.
 
-## 4. Secure the first login
+## 4. Secure access before generating a domain
 
-The first administrator login is:
+Set these service variables first:
 
-- Username: `admin`
-- Temporary password: `admin`
+- `PUPII_ADMIN_PASSWORD`: at least 12 characters. Used once, then you must change it.
+- `PUPII_API_KEYS`: for example `alice:<random key>` (32+ characters).
+- `HF_TOKEN`, `OPENAI_API_KEY` or `PUPII_PROVIDER_API_KEY`: for your provider. On Railway, provider keys are read only from variables.
 
-Immediately choose a unique password of at least 12 characters. Do not leave the temporary password in place. The admin panel and `/docs` require this administrator session.
+Then generate the domain, sign in at `/`, and change the password. Chat stays closed until you do.
 
 ## 5. Configure chat inference
 
-The Flask service is a web/API host; Railway does not automatically provide an AI model. After signing in, configure an inference provider in the admin panel (for example, a hosted OpenAI-compatible endpoint or Hugging Face Inference API), then test `POST /chat`.
-
-Keep provider API keys in the admin panel or Railway service variables, never in Git. The current chat endpoint is not authenticated for end users; anyone who knows the public URL can submit chat requests. Before sharing it widely, add user authentication and rate limiting or put it behind an appropriate access-control layer.
+Choose a provider and model in the admin panel, then test `POST /chat` with an API key. The default provider is **AI-Server** (`https://ai-server.ddns.net`), so choose another one if messages should not go there. See [AUTHENTICATION.md](AUTHENTICATION.md) for client authentication, limits and lockouts.
 
 ## Local GGUF warning
 

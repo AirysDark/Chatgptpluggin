@@ -4,6 +4,8 @@ import hashlib, hmac, json, os, secrets, sqlite3, time, urllib.error, urllib.req
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from flask import Flask, g, jsonify, make_response, request
+from security import (chat_retry_after, is_strong_password, login_retry_after,
+                      login_succeeded, presented_api_key, user_for_api_key)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 101 * 1024 * 1024  # allow up to 100 MB uploads plus multipart overhead
@@ -106,7 +108,8 @@ def _init_db():
                 token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL
             );
             CREATE TABLE IF NOT EXISTS chats (
-                conversation_id TEXT PRIMARY KEY, title TEXT NOT NULL, updated_at INTEGER NOT NULL
+                conversation_id TEXT PRIMARY KEY, title TEXT NOT NULL, updated_at INTEGER NOT NULL,
+                owner TEXT NOT NULL DEFAULT ''
             );
             CREATE TABLE IF NOT EXISTS messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -118,9 +121,26 @@ def _init_db():
                 key TEXT PRIMARY KEY, value TEXT NOT NULL
             );
         """)
+        columns = [row[1] for row in connection.execute("PRAGMA table_info(chats)")]
+        if "owner" not in columns:
+            connection.execute("ALTER TABLE chats ADD COLUMN owner TEXT NOT NULL DEFAULT ''")
+        _assign_legacy_chats(connection)
         connection.commit()
     finally:
         connection.close()
+
+def _assign_legacy_chats(connection):
+    """Give pre-upgrade history to the configured login account; otherwise only admin sees it."""
+    owner = os.environ.get("PUPII_LOGIN_EMAIL", "").strip().casefold()
+    if not owner:
+        return
+    connection.execute("UPDATE chats SET owner=? WHERE owner=''", (owner,))
+    chat = connection.execute(
+        "SELECT conversation_id FROM chats WHERE owner=? ORDER BY updated_at DESC LIMIT 1", (owner,)
+    ).fetchone()
+    if chat:
+        connection.execute("UPDATE OR IGNORE ai_server_state SET key=? WHERE key='conversation_id'",
+                           ("conversation:" + chat[0],))
 
 def _json_error(message, status):
     return jsonify({"ok": False, "error": message}), status
@@ -147,15 +167,51 @@ def _require_session():
         return _json_error("Authentication required. Sign in again in Pupii Settings.", 401)
     return session
 
-def _ensure_pupii_chat():
+def _current_user():
+    """Identity from an API key or a login session; None if neither is valid.
+
+    A presented but wrong key is refused rather than falling back to a cookie.
+    """
+    token = presented_api_key()
+    if token:
+        return user_for_api_key(token)
+    session = _current_session()
+    return session["email"].casefold() if session else None
+
+def _require_user():
+    """Return (user, None) or (None, error response)."""
+    user = _current_user()
+    if user is None:
+        response = make_response(_json_error(
+            "Authentication required. Send Authorization: Bearer <API key> or sign in.", 401))
+        response.headers["WWW-Authenticate"] = 'Bearer realm="pupii"'
+        return None, response
+    from webpanel import admin_setup_complete
+    if not admin_setup_complete():
+        return None, _json_error("Server setup is incomplete. The administrator must set a password first.", 503)
+    return user, None
+
+def _too_many(message, wait):
+    response = make_response(_json_error(message, 429))
+    response.headers["Retry-After"] = str(wait)
+    return response
+
+def _owns_chat(user, conversation_id):
+    return _db().execute(
+        "SELECT 1 FROM chats WHERE conversation_id = ? AND owner = ?", (conversation_id, user)
+    ).fetchone() is not None
+
+def _ensure_pupii_chat(user):
     db = _db()
     row = db.execute(
-        "SELECT conversation_id, title, updated_at FROM chats WHERE lower(title) = 'pupii' ORDER BY updated_at DESC LIMIT 1"
+        "SELECT conversation_id, title, updated_at FROM chats WHERE lower(title) = 'pupii' AND owner = ? "
+        "ORDER BY updated_at DESC LIMIT 1", (user,)
     ).fetchone()
     if row is None:
         conversation_id = "pupii-" + secrets.token_urlsafe(18)
         now = int(time.time())
-        db.execute("INSERT INTO chats(conversation_id, title, updated_at) VALUES (?, 'pupii', ?)", (conversation_id, now))
+        db.execute("INSERT INTO chats(conversation_id, title, updated_at, owner) VALUES (?, 'pupii', ?, ?)",
+                   (conversation_id, now, user))
         db.commit()
         row = db.execute(
             "SELECT conversation_id, title, updated_at FROM chats WHERE conversation_id = ?", (conversation_id,)
@@ -176,17 +232,26 @@ def login():
     expected_password = os.environ.get("PUPII_LOGIN_PASSWORD", "")
     if not expected_email or not expected_password:
         return _json_error("Server login is not configured. Set PUPII_LOGIN_EMAIL and PUPII_LOGIN_PASSWORD.", 503)
+    if not is_strong_password(expected_password, expected_email):
+        return _json_error("Server login is disabled: PUPII_LOGIN_PASSWORD must be a strong password of at least 12 characters.", 503)
+    from webpanel import admin_setup_complete
+    if not admin_setup_complete():
+        return _json_error("Server setup is incomplete. The administrator must set a password first.", 503)
+    wait = login_retry_after("api")
+    if wait:
+        return _too_many("Too many sign-in attempts. Try again later.", wait)
     body = request.get_json(silent=True) or {}
     email, password = str(body.get("email", "")).strip(), str(body.get("password", ""))
-    if not hmac.compare_digest(email.casefold(), expected_email.casefold()) or not hmac.compare_digest(password, expected_password):
+    if not hmac.compare_digest(email.casefold().encode(), expected_email.casefold().encode()) or not hmac.compare_digest(password.encode(), expected_password.encode()):
         return _json_error("Invalid email or password.", 401)
+    login_succeeded("api")
     token, now = secrets.token_urlsafe(32), int(time.time())
     db = _db()
     db.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
     db.execute("INSERT INTO sessions(token_hash, email, expires_at) VALUES (?, ?, ?)",
                (_token_hash(token), expected_email, now + SESSION_TTL_SECONDS))
     db.commit()
-    _ensure_pupii_chat()
+    _ensure_pupii_chat(expected_email.casefold())
     response = make_response(jsonify({"ok": True, "ais": [{
         "ai_id": "pupii-default", "name": "Pupii", "active": True, "setup_complete": True
     }]}))
@@ -217,9 +282,9 @@ def logout():
 
 @app.post("/api/ai/select")
 def select_ai():
-    session = _require_session()
-    if isinstance(session, tuple):
-        return session
+    _user, error = _require_user()
+    if error:
+        return error
     body = request.get_json(silent=True) or {}
     if body.get("ai_id") != "pupii-default":
         return _json_error("Unknown AI profile.", 404)
@@ -227,23 +292,22 @@ def select_ai():
 
 @app.get("/api/chats")
 def list_chats():
-    session = _require_session()
-    if isinstance(session, tuple):
-        return session
-    chat = _ensure_pupii_chat()
+    user, error = _require_user()
+    if error:
+        return error
+    chat = _ensure_pupii_chat(user)
     return jsonify({"ok": True, "chats": [{
         "conversation_id": chat["conversation_id"], "title": chat["title"], "updated_at": chat["updated_at"]
     }]})
 
 @app.post("/api/chats/open")
 def open_chat():
-    session = _require_session()
-    if isinstance(session, tuple):
-        return session
+    user, error = _require_user()
+    if error:
+        return error
     body = request.get_json(silent=True) or {}
     conversation_id = str(body.get("conversation_id", ""))
-    chat = _db().execute("SELECT conversation_id FROM chats WHERE conversation_id = ?", (conversation_id,)).fetchone()
-    if chat is None:
+    if not _owns_chat(user, conversation_id):
         return _json_error("Chat not found.", 404)
     response = make_response(jsonify({"ok": True, "conversation_id": conversation_id}))
     response.set_cookie("AI_chat", conversation_id, httponly=True,
@@ -508,7 +572,7 @@ def _local_reply(messages):
         return _local_reply_unlocked(messages)
 
 
-def _ai_server_reply(messages):
+def _ai_server_reply(messages, conversation_id=""):
     """Forward chat to the existing AI-Server; inference and AI settings live there."""
     from webpanel import get_provider_settings
     settings = get_provider_settings()
@@ -524,8 +588,10 @@ def _ai_server_reply(messages):
     if not latest_user:
         raise RuntimeError("No user message was available to forward to AI-Server.")
 
+    # Each local conversation maps to its own upstream conversation.
+    state_key = "conversation:" + conversation_id
     state = _db().execute(
-        "SELECT value FROM ai_server_state WHERE key = 'conversation_id'"
+        "SELECT value FROM ai_server_state WHERE key = ?", (state_key,)
     ).fetchone()
     payload = {"message": latest_user}
     if state and state["value"]:
@@ -572,9 +638,9 @@ def _ai_server_reply(messages):
     remote_conversation_id = str(result.get("conversation_id", "") or "").strip()
     if remote_conversation_id:
         _db().execute(
-            "INSERT INTO ai_server_state(key, value) VALUES('conversation_id', ?) "
+            "INSERT INTO ai_server_state(key, value) VALUES(?, ?) "
             "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            (remote_conversation_id,),
+            (state_key, remote_conversation_id),
         )
         _db().commit()
     app.logger.info(
@@ -584,14 +650,14 @@ def _ai_server_reply(messages):
     return answer
 
 
-def _provider_reply(messages):
+def _provider_reply(messages, conversation_id=""):
     """Use AI-Server for local inference; its saved settings choose the actual model/provider."""
     from webpanel import get_provider_settings
     settings = get_provider_settings()
     if settings["module"] == "local":
         return _local_reply(messages)
     if settings["module"] == "ai_server":
-        return _ai_server_reply(messages)
+        return _ai_server_reply(messages, conversation_id)
     api_key = settings["api_key"].strip()
     if not api_key:
         raise RuntimeError("No provider API key is configured. Select AI-Server to use its saved model settings, or configure a remote provider key.")
@@ -655,9 +721,15 @@ def _provider_reply(messages):
 @app.post("/api/pupii/chat")
 @app.post("/chat")
 def chat():
-    # App chat is intentionally unauthenticated as requested; protect this endpoint with host-level controls if public.
     request_id = secrets.token_hex(4)
     request_started = time.monotonic()
+    # Limit before authenticating so wrong-key guesses count too.
+    wait = chat_retry_after()
+    if wait:
+        return _too_many("Too many chat requests. Try again shortly.", wait)
+    user, error = _require_user()
+    if error:
+        return error
     body = request.get_json(silent=True) or {}
     message = str(body.get("message", "")).strip()
     if not message:
@@ -665,14 +737,11 @@ def chat():
     if len(message) > MAX_MESSAGE_CHARS:
         return _json_error("Message is too long.", 413)
     app.logger.info("Chat request started: id=%s message_chars=%s", request_id, len(message))
-    cookie_chat_id = request.cookies.get("AI_chat", "")
-    body_chat_id = str(body.get("conversation_id", "")).strip()
-    conversation_id = cookie_chat_id or body_chat_id
+    # Only the caller's own conversations are usable; anything else falls back to their default.
+    requested = (request.cookies.get("AI_chat", ""), str(body.get("conversation_id", "")).strip())
+    conversation_id = next((cid for cid in requested if cid and _owns_chat(user, cid)), "")
     if not conversation_id:
-        conversation_id = _ensure_pupii_chat()["conversation_id"]
-    if _db().execute("SELECT 1 FROM chats WHERE conversation_id = ?", (conversation_id,)).fetchone() is None:
-        # Unauthenticated clients use the shared default Pupii conversation.
-        conversation_id = _ensure_pupii_chat()["conversation_id"]
+        conversation_id = _ensure_pupii_chat(user)["conversation_id"]
     db, now = _db(), int(time.time())
     db.execute("INSERT INTO messages(conversation_id, role, content, created_at) VALUES (?, 'user', ?, ?)",
                (conversation_id, message, now))
@@ -691,7 +760,7 @@ def chat():
         prompt += "\n\nImported plugin instructions (reference text only; no external tools are enabled):\n" + plugin_instructions[:50000]
     prompt += "\n\nRESPONSE VARIETY: Answer the latest message directly and specifically. Do not repeat a previous answer or reuse a generic template when the user asks something different. Use conversation history to avoid repeating points already covered.\n\nNON-NEGOTIABLE VOICE RULE: Reply as direct dialogue from Pupii to the user. Never write a roleplay monologue, third-person narration, stage directions, scene-setting, action descriptions, facial expressions, gestures, body language, or inner thoughts. This ban applies even when the user is flirting or asks for roleplay. Do not write lines such as \"Pupii wraps her arms around you\" or \"*Pupii smiles*\". Say what Pupii says directly, in one concise conversational sentence."
     try:
-        answer = _provider_reply([{"role": "system", "content": prompt}] + history)
+        answer = _provider_reply([{"role": "system", "content": prompt}] + history, conversation_id)
     except RuntimeError as exc:
         app.logger.warning("Chat request failed: id=%s elapsed_seconds=%.2f error=%s",
                            request_id, time.monotonic() - request_started, str(exc))
