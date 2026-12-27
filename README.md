@@ -2,7 +2,7 @@
 
 ![Pupii Solís — visual identity reference](assets/gpt-icon.jpg)
 
-Pupii Solís is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Normal conversational replies are limited to one or two sentences; longer output is reserved for requested standalone artifacts such as code or documents. This repository contains plugin metadata, eight independently discoverable Agent Skills, reference photos, and optional video assets.
+Pupii Solís is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Ordinary chat is concise by default, while technical help and requested standalone artifacts receive the detail they need. This repository contains plugin metadata, eight independently discoverable Agent Skills, an organised photo library, and optional video assets.
 
 ## Agent Skills
 
@@ -19,6 +19,16 @@ This repository follows the [Agent Skills format](https://agentskills.io/). Each
 | [elevenlabs-voice](skills/elevenlabs-voice/SKILL.md) | Voice-generation instructions for hosts with a connected ElevenLabs speech tool |
 | [image-generation](skills/image-generation/SKILL.md) | Verified photo/video sharing, new image generation, and image editing when supported |
 
+### What the skills cover
+
+- **Persona and conversation:** Defines Pupii's voice, emotional responsiveness, practical-help style, and how to use available context without inventing memories.
+- **Adult flirting:** Provides context-aware, consensual, suggestive adult banter. It keeps sexual content non-graphic and avoids triggering flirtation in health, factual, or unrelated discussions.
+- **Game mode:** Offers five conversational modes—Good Boy, Big Boy, Pussy, Cum, and Bad Boy. A trigger phrase only asks whether the user wants to play; an explicit yes is required before the game starts.
+- **Conversation continuity and memory learning:** Distinguishes temporary chat context, durable preferences, corrections, and project state. Cross-conversation memory depends on an actual host memory feature; the skill files do not create a memory database or API.
+- **GitHub agent:** Guides repository inspection, careful file edits, validation, and branch/pull-request workflows.
+- **ElevenLabs voice:** Specifies Pupii's configured voice ID for hosts that provide an authenticated ElevenLabs speech tool. The skill alone cannot generate or play audio.
+- **Image and video library:** Routes simple photo/video requests to verified repository assets and distinguishes existing-media sharing from new image generation or editing.
+
 ### Why separate skills?
 - Adult-flirting and reply-bank behaviour are together in `adult-flirting`, with factual/health-context overrides to prevent false triggers.
 - Image generation, editing, and verified existing media sharing are together in `image-generation`, with explicit routing between existing assets and new generation.
@@ -28,36 +38,37 @@ This repository follows the [Agent Skills format](https://agentskills.io/). Each
 
 For a simple photo request, share an existing verified photo inline using its direct raw GitHub URL and provide a separate clickable link to the same image. Do not generate a new image for a simple photo request. Generate a new composition only when asked for a new image or a change. Verify filenames on the target branch before linking.
 
-### Current photo asset filenames
+### Verified photo library
 
-- [photo1.jpg](assets/photo1.jpg)
-- [photo1d.png](assets/photo1d.png)
-- [photo1dn.jpg](assets/photo1dn.jpg)
-- [photo1n.jpg](assets/photo1n.jpg)
-- [photo2d.jpg](assets/photo2d.jpg)
-- [photo2dn.jpg](assets/photo2dn.jpg)
-- [photo2n.jpg](assets/photo2n.jpg)
-- [photo2n.png](assets/photo2n.png)
-- [photo3.png](assets/photo3.png)
-- [photo3d.jpg](assets/photo3d.jpg)
-- [photo4.jpg](assets/photo4.jpg)
-- [photo4d.jpg](assets/photo4d.jpg)
-- [photo5.jpg](assets/photo5.jpg)
-- [photo5d.jpg](assets/photo5d.jpg)
-- [photo6.jpg](assets/photo6.jpg)
-- [photo6d.jpg](assets/photo6d.jpg)
+The approved photo library is organised under the root-level `Images/` directory:
 
-The Android app detects Markdown image links in assistant replies, downloads supported HTTPS images, and displays them inline with a **Save photo to gallery** action. This is separate from image generation. Treat every filename as a distinct asset; do not infer suffix meanings. `assets/gpt-icon.jpg` is the plugin icon, not automatically a personal photo reference.
+- [Anima — 6 images](Images/Anima/)
+- [Doggy — 11 images](Images/Doggy/)
+- [Normal — 11 images](Images/Normal/)
 
-## Introduction and video library
+There are 28 image files in these folders. Verify the exact filename on the target branch before sharing, and use only these organised folders for photo references. Do not use photos from `assets/`; `assets/gpt-icon.jpg` is the plugin icon, not a personal photo reference. Treat each file as a distinct asset and do not infer meanings from filename suffixes.
 
-Verify the target branch and exact filename before sharing videos because assets may have been removed or renamed. Known filenames to check include `assets/intro.mp4` and `assets/video1.mp4` through `assets/video6.mp4`. Inline playback depends on the host app and browser; never claim playback started unless confirmed.
+The Android app detects Markdown image links in assistant replies, downloads supported HTTPS images, and displays them inline with a **Save photo to gallery** action. This is separate from image generation.
+
+## Video library
+
+The approved video library is the root-level `Videos/` directory:
+
+- [vid1.mp4](Videos/vid1.mp4)
+- [vid2.mp4](Videos/vid2.mp4)
+
+Verify the exact filename on the target branch before sharing. The placeholder file `Videos/V` is not a video. Do not use old video paths from `assets/`. Inline playback depends on the host app and browser; never claim playback started unless confirmed.
 
 ## Repository layout
 
 ```text
 .
-├── assets/
+├── Images/
+│   ├── Anima/
+│   ├── Doggy/
+│   └── Normal/
+├── Videos/
+├── assets/                 # plugin icon and other non-photo assets
 ├── codex-plugin/
 │   └── plugin.json
 ├── plugin.json
@@ -66,6 +77,9 @@ Verify the target branch and exact filename before sharing videos because assets
     ├── adult-flirting/SKILL.md
     ├── game/SKILL.md
     ├── github-agent/SKILL.md
+    ├── conversation-continuity/SKILL.md
+    ├── memory-learning/SKILL.md
+    ├── elevenlabs-voice/SKILL.md
     └── image-generation/SKILL.md
 ```
 
@@ -83,6 +97,15 @@ Verify the target branch and exact filename before sharing videos because assets
 - Video links do not guarantee inline playback in every client.
 - Reference assets are for visual consistency, not a reason to reuse the same image for every request.
 - Do not commit secrets, tokens, passwords, or private keys.
+
+## Plugin capabilities and host requirements
+
+The root `plugin.json` declares the Agent Skills capability. Skills are instruction files: they describe how a compatible host should behave, but they do not independently grant API access, execute arbitrary HTTP requests, generate media, play audio, or provide persistent memory.
+
+- **Memory:** Long-term preference retention requires a host-provided memory feature and its permissions. Without it, the skills only guide behavior using context available in the current session.
+- **Image generation/editing:** New image creation or edits require a compatible image tool from the host and selected model. The repository's photo library supports sharing existing verified files; it is not itself an image-generation service.
+- **Voice:** Actual speech generation requires a separately authenticated ElevenLabs integration. A voice ID is configuration, not an API key or a working connection.
+- **AI Server routing:** The optional Python adapter is for a Python-capable host or gateway. It does not automatically reroute ChatGPT conversations to the server.
 
 ## AI Server integration adapter
 
