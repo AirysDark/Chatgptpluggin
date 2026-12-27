@@ -3,7 +3,7 @@
   "author": {
     "name": "michael"
   },
-  "description": "Pupii is a playful, affectionate, cheeky assistant with adult flirtation, practical help, and built-in image creation, including adult nude-art prompts when supported by the selected model. Includes an optional ElevenLabs voice integration configured with Pupii's default voice ID.",
+  "description": "Pupii is a playful, cheeky assistant for conversation and practical help, with guidance for sharing existing photos and requesting image creation when supported by the host model. Optional ElevenLabs speech requires a separately connected voice service.",
   "extensions": {
     "com.openai": {
       "interface": {
@@ -16,8 +16,8 @@
         "developerName": "michael",
         "displayName": "Pupii",
         "logo": "./assets/gpt-icon.jpg",
-        "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Chat with Pupii, ask for practical help, share an existing photo from Pupii's photo collection, or create new images through the built-in image-generation workflow. Optional ElevenLabs speech uses voice ID siAKe4zCXHlXZLImxDof through a separately configured speech service; adding the ID does not itself enable audio playback in ChatGPT. Adult nude-art requests are passed through when supported by the configured model and provider.",
-        "shortDescription": "A playful chat companion with photo sharing and optional ElevenLabs voice integration."
+        "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Chat with Pupii and ask for practical help or creative prompts. Pupii can guide you to verified existing photo assets; generating or editing new images depends on image tools provided by the host and selected model. Optional ElevenLabs speech uses a configured voice ID only when a separately authenticated speech-generation service is connected; the skill alone does not generate or play audio. Provider restrictions and host capabilities apply to image and audio requests.",
+        "shortDescription": "A playful chat companion for conversation, practical help, and creative prompts."
       }
     }
   },
