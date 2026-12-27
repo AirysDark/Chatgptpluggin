@@ -222,6 +222,42 @@ def _ensure_pupii_chat(user):
 def index():
     return jsonify({"service": "Pupii Server", "status": "ok", "health": "/api/health"})
 
+
+@app.get("/chat-ui")
+def chat_ui():
+    """Serve the same-origin browser chat; credentials and session cookies stay on this server."""
+    page = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17101f"><title>Chat with Pupii Solís</title>
+<style>
+:root{color-scheme:dark;--bg:#120d19;--panel:#21172b;--line:#49334f;--text:#fff8ff;--muted:#c9b8ce;--pink:#ff9dcc;--violet:#b9a5ff;--red:#ff9eae}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#60345e 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}.shell{width:min(760px,100%);height:100dvh;min-height:560px;margin:auto;padding:18px;display:flex;flex-direction:column}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px 16px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:11px;font-weight:800}.logo{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,var(--pink),var(--violet));color:#28172e;font-size:22px}.top a{color:var(--muted);text-decoration:none;font-size:13px}.panel{margin:auto;width:min(100%,440px);padding:25px;border:1px solid var(--line);border-radius:20px;background:#21172bee;box-shadow:0 18px 60px #0005}.panel h1{font-size:24px;margin:0 0 6px}.muted{color:var(--muted)}label{display:block;margin:14px 0 6px;color:var(--muted);font-size:13px}input,textarea{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:#130f1b;color:var(--text);font:inherit}button{border:0;border-radius:12px;padding:12px 17px;background:linear-gradient(110deg,var(--pink),var(--violet));color:#28172e;font:inherit;font-weight:800;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.full{width:100%;margin-top:18px}.notice{min-height:22px;margin:12px 0 0;color:var(--muted);font-size:13px}.notice.error{color:var(--red)}.chat{display:none;flex:1;min-height:0;flex-direction:column}.messages{flex:1;overflow:auto;padding:18px 3px;display:flex;flex-direction:column;gap:12px}.bubble{max-width:88%;padding:12px 15px;border:1px solid var(--line);border-radius:16px;background:var(--panel);white-space:pre-wrap;overflow-wrap:anywhere}.bubble.user{align-self:flex-end;background:#4a3150;border-color:#79517c}.bubble.assistant{align-self:flex-start}.composer{display:flex;gap:9px;align-items:flex-end;padding-top:13px;border-top:1px solid var(--line)}.composer textarea{min-height:48px;max-height:140px;resize:vertical}.composer button{min-height:48px}.chatstatus{font-size:12px;color:var(--muted);padding:4px 2px}.hidden{display:none!important}
+@media(max-width:520px){.shell{padding:12px}.panel{padding:20px}.bubble{max-width:94%}}
+</style></head><body><main class="shell">
+<header class="top"><div class="brand"><span class="logo">P</span><span>Pupii Solís</span></div><a href="https://pupii69.github.io/Pupii-Sol-s/">← Website</a></header>
+<section id="login" class="panel"><h1>Come say hello 💗</h1><p class="muted">Sign in with your Pupii chat account to start a private conversation.</p>
+<form id="loginForm"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254">
+<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+<button id="loginButton" class="full" type="submit">Sign in to Pupii</button></form><p id="loginNotice" class="notice" role="status" aria-live="polite"></p></section>
+<section id="chat" class="chat" aria-label="Pupii conversation"><div class="chatstatus"><span id="identity"></span> · <button id="logout" type="button">Sign out</button></div>
+<div id="messages" class="messages" role="log" aria-live="polite"><div class="bubble assistant">Hey doggy 💗 I’m here — what’s on your mind?</div></div>
+<form id="chatForm" class="composer"><textarea id="message" rows="1" maxlength="20000" placeholder="Message Pupii…" aria-label="Message Pupii" required></textarea><button id="send" type="submit">Send</button></form><p id="chatNotice" class="notice" role="status" aria-live="polite"></p></section>
+</main><script>
+const $=id=>document.getElementById(id);
+async function request(path,method="GET",body){const response=await fetch(path,{method,credentials:"same-origin",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});let data={};try{data=await response.json()}catch{}if(!response.ok||!data.ok)throw new Error(data.error||"Request failed ("+response.status+")");return data}
+function showChat(email){$("login").classList.add("hidden");$("chat").style.display="flex";$("identity").textContent=email||"Signed in";$("message").focus()}
+function addMessage(content,role){const node=document.createElement("div");node.className="bubble "+role;node.textContent=content;$("messages").appendChild(node);$("messages").scrollTop=$("messages").scrollHeight}
+$("loginForm").addEventListener("submit",async event=>{event.preventDefault();const button=$("loginButton");button.disabled=true;$("loginNotice").className="notice";$("loginNotice").textContent="Signing in…";try{const data=await request("/api/auth/login","POST",{email:$("email").value.trim(),password:$("password").value});$("password").value="";showChat(data.email||$("email").value.trim());$("loginNotice").textContent=""}catch(error){$("loginNotice").className="notice error";$("loginNotice").textContent=error.message}finally{button.disabled=false}});
+$("chatForm").addEventListener("submit",async event=>{event.preventDefault();const message=$("message").value.trim();if(!message)return;const button=$("send");button.disabled=true;$("message").value="";addMessage(message,"user");$("chatNotice").textContent="Pupii is thinking…";try{const data=await request("/api/pupii/chat","POST",{message});addMessage(data.reply,"assistant");$("chatNotice").textContent=""}catch(error){$("chatNotice").className="notice error";$("chatNotice").textContent=error.message;if(error.message.toLowerCase().includes("authentication")){ $("chat").style.display="none";$("login").classList.remove("hidden");}}finally{button.disabled=false;$("message").focus()}});
+$("logout").addEventListener("click",async()=>{try{await request("/api/auth/logout","POST",{})}catch{}$("chat").style.display="none";$("login").classList.remove("hidden");$("messages").innerHTML="";$("loginNotice").textContent="You’re signed out."});
+(async()=>{try{const data=await request("/api/auth/me");showChat(data.email)}catch{}})();
+</script></body></html>"""
+    response = make_response(page)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "same-origin"
+    return response
+
 @app.get("/api/health")
 def health():
     return jsonify({"ok": True, "service": "pupii-server"})

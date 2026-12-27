@@ -412,7 +412,7 @@ def register_admin_panel(app):
         user = _admin()
         if user is None or user["must_change"]:
             return redirect("/")
-        return send_from_directory(str(APP_DIR.parent / "docs"), "index.html")
+        return send_from_directory(str(APP_DIR.parent / "docs"), "studio.html")
 
     @app.get("/docs/api/status")
     def local_docs_status():
