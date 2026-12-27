@@ -79,6 +79,10 @@ for manifest_path in (ROOT / "plugin.json", ROOT / "codex-plugin" / "plugin.json
     elif manifest["skills"] != "./skills":
         errors.append(f"{manifest_path.relative_to(ROOT)}: expected skills path './skills'.")
     interface = manifest.get("interface") or manifest.get("extensions", {}).get("com.openai", {}).get("interface", {})
+    for asset_key in ("composerIcon", "logo"):
+        asset = interface.get(asset_key)
+        if asset and not (manifest_path.parent / asset).resolve().exists():
+            errors.append(f"{manifest_path.relative_to(ROOT)}: {asset_key} asset '{asset}' does not exist.")
     if "skills" not in interface.get("capabilities", []):
         errors.append(f"{manifest_path.relative_to(ROOT)}: missing skills capability.")
 
