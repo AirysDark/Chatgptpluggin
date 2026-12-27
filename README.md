@@ -2,6 +2,8 @@
 
 ![Pupii Solís — visual identity reference](assets/gpt-icon.jpg)
 
+**Live website:** [Pupii Solís](https://pupii69.github.io/Pupii-Sol-s/)
+
 Pupii Solís is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Ordinary chat is concise by default, while technical help and requested standalone artifacts receive the detail they need.
 
 This repository brings together the Agent Skills and plugin manifests, reference media, a standalone Android chat app, a Flask chat server, an optional AI Server client adapter, and a separate ElevenLabs text-to-speech MCP service. These are related project components, but they are **not one automatically connected runtime**: each integration must be configured and hosted separately.
