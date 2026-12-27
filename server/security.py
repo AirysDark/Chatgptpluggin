@@ -31,6 +31,14 @@ def on_railway():
     return bool(os.environ.get("RAILWAY_ENVIRONMENT_ID"))
 
 
+def model_dir(app_dir):
+    """Folder holding GGUF files. On Railway it lives on the volume so uploads survive deploys."""
+    configured = os.environ.get("PUPII_MODULE_DIR", "").strip()
+    if configured:
+        return Path(configured).expanduser().resolve()
+    return ((DATA_DIR if on_railway() else app_dir) / "module").resolve()
+
+
 def env_int(name, default):
     """Positive integer setting; anything invalid keeps the safe default."""
     try:

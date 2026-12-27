@@ -23,14 +23,16 @@ Add this service variable:
 PUPII_DATA_DIR=/data
 ```
 
-The app stores its SQLite database and rotating error log under this directory. Without a mounted volume, data written to the container filesystem may be lost on redeploy/restart.
+The app stores its SQLite database (chats and settings), rotating error log and GGUF models (`/data/module`) under this directory. Without a mounted volume, data written to the container filesystem may be lost on redeploy/restart.
 
 ## 3. Verify (after section 4)
 
 After generating a domain in the service's **Networking** settings, open:
 
 - `https://YOUR-RAILWAY-DOMAIN/api/health` — expected JSON: `{"ok":true,"service":"pupii-server"}`
-- `https://YOUR-RAILWAY-DOMAIN/` — administrator sign-in page
+- `https://YOUR-RAILWAY-DOMAIN/` — public homepage
+- `https://YOUR-RAILWAY-DOMAIN/chat-ui` — Live Chat
+- `https://YOUR-RAILWAY-DOMAIN/admin` — administrator sign-in and dashboard
 - `https://YOUR-RAILWAY-DOMAIN/docs` — Local Llama Studio dashboard (after admin sign-in)
 
 The `/docs` dashboard must be opened on the Railway domain, not the GitHub Pages copy. Its API calls use same-origin paths and its administrator session cookie is intentionally same-site. The GitHub Pages copy cannot call these private Flask routes as if they were hosted on Pages.
@@ -41,9 +43,10 @@ Set these service variables first:
 
 - `PUPII_ADMIN_PASSWORD`: at least 12 characters. Used once, then you must change it.
 - `PUPII_API_KEYS`: for example `alice:<random key>` (32+ characters).
+- `PUPII_LOGIN_EMAIL` and `PUPII_LOGIN_PASSWORD` (12+ characters): the account that signs in at `/chat-ui`.
 - `HF_TOKEN`, `OPENAI_API_KEY` or `PUPII_PROVIDER_API_KEY`: for your provider. On Railway, provider keys are read only from variables.
 
-Then generate the domain, sign in at `/`, and change the password. Chat stays closed until you do.
+Then generate the domain, sign in at `/admin`, and change the password. Chat stays closed until you do.
 
 ## 5. Configure chat inference
 

@@ -2,13 +2,16 @@
 
 A standalone Flask backend and browser-based admin panel for the native Pupii Android app in ../app/. It lives in this repository and does not modify or depend on the separate AirysDark/AI-Server project.
 
-Open the server root URL (`/`) for the browser admin panel. The admin panel is password-protected; first sign-in uses the `PUPII_ADMIN_PASSWORD` environment variable, and you must then set a new password. **Chat requires an API key or a login session; see [AUTHENTICATION.md](AUTHENTICATION.md).**
+The root URL (`/`) is the public homepage, `/chat-ui` is the browser chat and `/admin` is the browser admin panel. The admin panel is password-protected; first sign-in uses the `PUPII_ADMIN_PASSWORD` environment variable, and you must then set a new password. **Chat requires an API key or a login session; see [AUTHENTICATION.md](AUTHENTICATION.md).**
 
 The panel lets you select **AI-Server**, **Hugging Face Inference API**, or another remote provider preset (OpenAI, Ollama, LM Studio, or custom), edit system instructions, and upload a plugin manifest JSON or paste plugin instructions. Local scans `server/module/` and lists model files in the selector; `.gguf` files can run through the optional `llama-cpp-python` runtime without a provider API key. Imported plugin manifests are stored as metadata/instructions only; this does **not** execute the plugin's API or give the model tools. Ollama/LM Studio presets work only if that service is reachable from the server host; `127.0.0.1` on PythonAnywhere refers to PythonAnywhere, not your phone or home computer.
 
 ## API routes
 
-- `GET /` — browser admin panel (login required for settings)
+- `GET /` — public homepage
+- `GET /chat-ui` — browser chat
+- `GET /admin` — browser admin panel (login required for settings)
+- `POST /api/chats/new`, `GET /api/chats/messages?conversation_id=` — new conversation and saved history
 - `GET /api/health` — public health check
 - `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout` — legacy session API
 - `POST /api/ai/select`, `GET /api/chats`, `POST /api/chats/open` — legacy chat-management API
@@ -78,7 +81,7 @@ The SQLite database is placed outside the code directory so it survives code upd
 ```
 
 2. Open `https://YOUR_HOST/api/pupii/chat` in a browser. Because this is a POST-only endpoint, HTTP 405 is expected and confirms the route is registered. HTTP 404 means the deployed app does not have the route or the request is reaching another app.
-3. Open the root URL to access the admin panel. On a fresh database, sign in with the `PUPII_ADMIN_PASSWORD` you set in the WSGI file, then set a different password of at least 12 characters. Also set `PUPII_API_KEYS` there, and `PUPII_CLIENT_IP_HEADER = "X-Real-IP"`.
+3. Open `/admin` to access the admin panel. On a fresh database, sign in with the `PUPII_ADMIN_PASSWORD` you set in the WSGI file, then set a different password of at least 12 characters. Also set `PUPII_API_KEYS` there, and `PUPII_CLIENT_IP_HEADER = "X-Real-IP"`.
 4. In **AI module**, choose **Local** to scan `server/module/` and select a model file. Local inference currently requires a `.gguf` file and `llama-cpp-python` installed from `requirements-local.txt`. Or choose a remote provider and configure its base URL, model and API key.
 5. In Pupii > Settings, select **AI Server** and set its URL to the same host, without an extra path. Note that the current Android app sends no credential and will receive 401 until it supports API keys.
 

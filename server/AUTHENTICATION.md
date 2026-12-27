@@ -23,7 +23,7 @@ Behind a proxy other than Railway, set `PUPII_CLIENT_IP_HEADER`, or all callers 
 
 ## First sign-in
 
-1. Sign in at `/` with `PUPII_ADMIN_USERNAME` and `PUPII_ADMIN_PASSWORD`.
+1. Sign in at `/admin` with `PUPII_ADMIN_USERNAME` and `PUPII_ADMIN_PASSWORD`.
 2. Choose a new, different password. This is mandatory.
 
 Until step 2 is done, `/chat`, `/api/pupii/chat`, `/api/auth/login` and the chat-management routes return 503.

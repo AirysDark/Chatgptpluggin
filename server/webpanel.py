@@ -6,10 +6,10 @@ from urllib.parse import urlsplit
 from functools import wraps
 from flask import request, jsonify, redirect, render_template_string, make_response, session, url_for, send_from_directory
 from security import (MIN_PASSWORD_CHARS, is_strong_password, login_retry_after,
-                      login_succeeded, on_railway)
+                      login_succeeded, model_dir, on_railway)
 
 APP_DIR = Path(__file__).resolve().parent
-MODULE_DIR = (APP_DIR / 'module').resolve()
+MODULE_DIR = model_dir(APP_DIR)
 LOCAL_MODEL_EXTENSIONS = {'.gguf'}
 DATA_DIR = Path(os.environ.get("PUPII_DATA_DIR", str(APP_DIR / "instance"))).expanduser()
 DB_PATH = Path(os.environ.get("PUPII_DB_PATH", str(DATA_DIR / "pupii.sqlite3"))).expanduser()
@@ -27,11 +27,12 @@ MODULES = {
 
 HTML = r'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pupii Server</title><style>
 :root{color-scheme:dark;--bg:#101019;--panel:#191925;--line:#303044;--text:#f4f1fa;--muted:#aaa5bd;--pink:#f07bbd;--purple:#a58bfa}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#342044 0,transparent 45%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,sans-serif}main{max-width:1000px;margin:auto;padding:28px 18px 60px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}.logo{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--pink),var(--purple));font-size:25px}.muted{color:var(--muted)}h1{font-size:25px;margin:0}h2{font-size:18px;margin:0 0 15px}.card{background:#191925ed;border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 12px 32px #0002}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.field{display:block;margin:12px 0}.field span{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}input,select,textarea{width:100%;padding:12px 13px;border-radius:10px;border:1px solid var(--line);background:#101019;color:var(--text);font:inherit}textarea{min-height:100px;resize:vertical}button,.button{border:0;border-radius:10px;background:linear-gradient(110deg,var(--pink),var(--purple));color:#17111d;padding:11px 15px;font-weight:750;cursor:pointer}button.secondary{background:#29283a;color:var(--text);border:1px solid var(--line)}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.pill{display:inline-block;padding:5px 9px;border-radius:99px;background:#30263a;color:#f3b6dc;font-size:12px}.notice{padding:12px 14px;border-radius:10px;background:#30263a;margin:12px 0}.error{background:#49252f;color:#ffdce4}.success{background:#203b31;color:#c8ffe3}.small{font-size:12px}.hide{display:none}.top-actions{margin-left:auto}form.inline{display:inline}.module-hint{min-height:38px}a{color:#f5a7d2}code{overflow-wrap:anywhere}@media(max-width:560px){main{padding:18px 12px}.card{padding:16px}}
-</style></head><body><main><header class="brand"><div class="logo">♡</div><div><h1>Pupii Server</h1><div class="muted">Private AI control panel</div></div>{% if logged %}<form class="top-actions" method="post" action="/admin/logout"><button class="secondary">Log out</button></form>{% endif %}</header>
+</style></head><body><main><header class="brand"><div class="logo">♡</div><div><h1>Pupii Server</h1><div class="muted">Private AI control panel · <a href="/">Website</a> · <a href="/chat-ui">Live Chat</a></div></div>{% if logged %}<form class="top-actions" method="post" action="/admin/logout"><button class="secondary">Log out</button></form>{% endif %}</header>
 {% if message %}<div class="notice {{ 'error' if error else 'success' }}">{{message}}</div>{% endif %}
 {% if not logged %}<section class="card" style="max-width:440px;margin:7vh auto"><h2>Welcome back</h2><p class="muted">Sign in to manage your Pupii server.</p><form method="post" action="/admin/login"><label class="field"><span>Username</span><input name="username" autocomplete="username" required autofocus></label><label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label><button type="submit" style="width:100%">Continue</button></form><p class="muted small">{% if setup_missing %}Admin sign-in is disabled. Set the PUPII_ADMIN_PASSWORD variable (at least 12 characters) on the server and restart it.{% else %}First login uses the password in the server's PUPII_ADMIN_PASSWORD variable. You must change it before accessing settings.{% endif %}</p></section>
 {% elif must_change %}<section class="card" style="max-width:520px;margin:6vh auto"><span class="pill">FIRST LOGIN SETUP</span><h2 style="margin-top:12px">Change your default password</h2><p class="muted">The setup password is only for first sign-in. Choose a different password (at least 12 characters) to continue. Chat stays disabled until you do.</p><form method="post" action="/admin/change-password"><label class="field"><span>New password</span><input type="password" name="password" minlength="12" autocomplete="new-password" required></label><label class="field"><span>Confirm new password</span><input type="password" name="confirm" minlength="12" autocomplete="new-password" required></label><button>Set password and continue</button></form></section>
 {% else %}<div class="row"><div><span class="pill">ADMINISTRATOR</span><p class="muted">Configure the remote AI inference endpoint and plugin instructions.</p></div><div class="muted small">{{username}}</div></div>
+<section class="card"><div class="row"><div><h2 style="margin:0 0 6px">Local Llama Studio</h2><p class="muted" style="margin:0">Choose, test and unload local GGUF models.</p></div><a class="button" href="/docs">Open Studio</a></div></section>
 <section class="card"><div class="row"><div><h2 style="margin:0 0 6px">Conversation viewer</h2><p class="muted" style="margin:0">Read saved Pupii conversations and their message history.</p></div><a class="button" href="/admin/chat">View chat</a></div></section>
 <section class="card"><div class="row"><div><h2 style="margin:0 0 6px">Error log</h2><p class="muted" style="margin:0">Inspect recent server warnings and tracebacks when something fails.</p></div><a class="button" href="/admin/errors">View error log</a></div></section>
 <section class="card"><h2>AI module</h2><form method="post" action="/admin/settings"><div class="grid"><label class="field"><span>Selected module</span><select name="module" id="module" onchange="moduleChanged()">{% for key,mod in modules.items() %}<option value="{{key}}" {{'selected' if settings.module==key else ''}}>{{mod.label}}</option>{% endfor %}</select></label><label class="field" id="modelField"><span>Model name</span><input name="model" id="model" value="{{settings.model}}"></label></div><label class="field hide" id="localModelField"><span>Local model file (server/module)</span><select id="local_model" name="local_model"><option value="">-- Select a model file --</option>{% for filename in local_models %}<option value="{{filename}}" {{'selected' if settings.model==filename else ''}}>{{filename}}</option>{% endfor %}</select><span class="muted small">Folder: {{module_dir}} · <a href="/admin">Refresh list</a></span></label><p class="muted small module-hint" id="moduleHint"></p><label class="field" id="baseUrlField"><span>API base URL</span><input name="base_url" id="base_url" value="{{settings.base_url}}" placeholder="https://provider.example/v1"></label>{% if env_secrets %}<p class="muted small">Provider keys are read from server environment variables: HF_TOKEN (Hugging Face), OPENAI_API_KEY (OpenAI) or PUPII_PROVIDER_API_KEY (other providers).</p>{% endif %}<label class="field {{'hide' if env_secrets}}" id="apiKeyField" {{'data-env' if env_secrets}}><span>API key (leave blank to keep current)</span><input type="password" name="api_key" autocomplete="new-password" placeholder="{{'Configured — saved securely on this server' if settings.api_key else 'Paste provider key here'}}"></label><label class="field"><span>System instructions / personality</span><textarea name="system_prompt">{{settings.system_prompt}}</textarea></label><button type="submit">Save AI settings</button></form></section>
@@ -136,6 +137,10 @@ def _save(values):
         db.commit()
     finally: db.close()
 
+def _json_body():
+    body = request.get_json(silent=True)
+    return body if isinstance(body, dict) else {}
+
 def _admin():
     token = request.cookies.get(COOKIE, "")
     if not token: return None
@@ -154,13 +159,9 @@ def _page(message="", error=False):
     return render_template_string(HTML, logged=logged, must_change=bool(user["must_change"]) if user else False, username=user["username"] if user else "", settings=settings, modules=MODULES, local_models=list_local_models(), module_dir=str(MODULE_DIR), message=message, error=error, env_secrets=on_railway(), setup_missing=not admin_setup_complete() and _bootstrap_credentials()[1] is None)
 
 def register_admin_panel(app):
-    def home():
-        user = _admin()
-        if not user: return _page()
-        if user["must_change"]: return _page()
+    @app.get("/admin")
+    def admin_home():
         return _page()
-    # Keep the public Docs landing page at /; the admin panel lives at /admin.
-    app.add_url_rule("/admin", endpoint="admin_home", view_func=home, methods=["GET"])
     @app.post("/admin/login")
     def admin_login():
         username, password = request.form.get("username", "").strip(), request.form.get("password", "")
@@ -221,7 +222,7 @@ def register_admin_panel(app):
         if module == "local":
             model = request.form.get("local_model", "").strip()
             if not model or model not in list_local_models():
-                return _page("Choose a GGUF model file from server/module. Upload the file there and refresh this page if the list is empty.", True), 400
+                return _page("Choose a GGUF model file from the model folder. Copy the file there and refresh this page if the list is empty.", True), 400
             base_url = ""
         elif module == "ai_server":
             if not base_url.startswith(("http://", "https://")):
@@ -430,6 +431,8 @@ def register_admin_panel(app):
         return jsonify({
             "ok": True,
             "runtime_available": runtime_available,
+            "hosted_on_railway": on_railway(),
+            "module_dir": str(MODULE_DIR),
             "selected_model": settings["model"] if settings["module"] == "local" else "",
             "module": settings["module"],
             "available_models": list_local_models(),
@@ -447,7 +450,7 @@ def register_admin_panel(app):
             return error
         if not _docs_origin_ok():
             return jsonify({"ok": False, "error": "Cross-origin request rejected."}), 403
-        body = request.get_json(silent=True) or {}
+        body = _json_body()
         model = str(body.get("model", "")).strip()
         if model not in list_local_models():
             return jsonify({"ok": False, "error": "Choose an existing GGUF file from server/module."}), 400
@@ -461,7 +464,7 @@ def register_admin_panel(app):
             return error
         if not _docs_origin_ok():
             return jsonify({"ok": False, "error": "Cross-origin request rejected."}), 403
-        body = request.get_json(silent=True) or {}
+        body = _json_body()
         name = str(body.get("name", "")).strip()[:120]
         instructions = str(body.get("instructions", "")).strip()
         if len(instructions) > 50000:
