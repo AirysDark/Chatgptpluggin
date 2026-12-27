@@ -23,9 +23,9 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions uploads 
 
 ## Chat setup
 
-The app automatically connects to the Pupii server at `https://ai-server.ddns.net/`. There is no in-app AI/backend selector or settings screen. On launch, it checks `/api/health`, then sends messages to `/api/pupii/chat` and reuses the returned conversation ID. This endpoint does not require an app email, password, or login cookie. **The app does not download, install, or run Llama or any GGUF model.** Model selection and inference happen server-side.
+The app automatically connects to the Pupii server at `https://ai-server.ddns.net/`. There is no in-app AI/backend selector or settings screen. On launch, it checks `/api/health`, then sends messages to `/api/pupii/chat` and reuses the returned conversation ID. **Servers running the current `server/` code require authentication, which this app does not send yet, so they answer 401. See [`server/AUTHENTICATION.md`](../server/AUTHENTICATION.md).** **The app does not download, install, or run Llama or any GGUF model.** Model selection and inference happen server-side.
 
-The fixed server URL in the app must point to the host running this repository's `server/app.py`. The root URL (`/`) opens the separate browser admin panel and may ask for its admin username/password; that is not an Android chat login. If the app asks for credentials, the deployed host may be serving the wrong application or an outdated server build. A GET request to `/api/pupii/chat` should return HTTP 405 because the route accepts POST; HTTP 404 suggests a stale or different deployment.
+The fixed server URL in the app must point to the host running this repository's `server/app.py`. The root URL (`/`) opens the separate browser admin panel and may ask for its admin username/password; that is not an Android chat login. A GET request to `/api/pupii/chat` should return HTTP 405 because the route accepts POST; HTTP 404 suggests a stale or different deployment.
 
 The optional **OpenAI-compatible API** backend remains available in Settings for providers that implement `/v1/chat/completions`. Its API key is held in memory only. This is separate from a ChatGPT subscription.
 
@@ -56,7 +56,7 @@ Pupii treats requests such as "make her naked", "without clothes", "topless", or
 ## Privacy and limitations
 
 - Chat history and endpoint/model preferences are stored in app-private preferences. **Clear** removes saved chat history.
-- Chat server credentials are not required by the AI Server chat flow. API keys for the optional OpenAI-compatible backend are held in memory only and must be entered again after restarting the app.
+- The app sends no chat server credential (see Chat setup). API keys for the optional OpenAI-compatible backend are held in memory only and must be entered again after restarting the app.
 - The floating overlay is optional and starts only after the user grants Android's overlay permission.
 - Generated images are shown inline for the current session; the saved conversation retains text descriptions, not the image binary.
 - The app is an early MVP. The debug APK is not a production-signed release.

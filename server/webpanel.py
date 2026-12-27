@@ -5,6 +5,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from functools import wraps
 from flask import request, jsonify, redirect, render_template_string, make_response, session, url_for, send_from_directory
+from security import (MIN_PASSWORD_CHARS, is_strong_password, login_retry_after,
+                      login_succeeded, on_railway)
 
 APP_DIR = Path(__file__).resolve().parent
 MODULE_DIR = (APP_DIR / 'module').resolve()
@@ -27,15 +29,15 @@ HTML = r'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name
 :root{color-scheme:dark;--bg:#101019;--panel:#191925;--line:#303044;--text:#f4f1fa;--muted:#aaa5bd;--pink:#f07bbd;--purple:#a58bfa}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#342044 0,transparent 45%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,sans-serif}main{max-width:1000px;margin:auto;padding:28px 18px 60px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}.logo{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--pink),var(--purple));font-size:25px}.muted{color:var(--muted)}h1{font-size:25px;margin:0}h2{font-size:18px;margin:0 0 15px}.card{background:#191925ed;border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 12px 32px #0002}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.field{display:block;margin:12px 0}.field span{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}input,select,textarea{width:100%;padding:12px 13px;border-radius:10px;border:1px solid var(--line);background:#101019;color:var(--text);font:inherit}textarea{min-height:100px;resize:vertical}button,.button{border:0;border-radius:10px;background:linear-gradient(110deg,var(--pink),var(--purple));color:#17111d;padding:11px 15px;font-weight:750;cursor:pointer}button.secondary{background:#29283a;color:var(--text);border:1px solid var(--line)}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.pill{display:inline-block;padding:5px 9px;border-radius:99px;background:#30263a;color:#f3b6dc;font-size:12px}.notice{padding:12px 14px;border-radius:10px;background:#30263a;margin:12px 0}.error{background:#49252f;color:#ffdce4}.success{background:#203b31;color:#c8ffe3}.small{font-size:12px}.hide{display:none}.top-actions{margin-left:auto}form.inline{display:inline}.module-hint{min-height:38px}a{color:#f5a7d2}code{overflow-wrap:anywhere}@media(max-width:560px){main{padding:18px 12px}.card{padding:16px}}
 </style></head><body><main><header class="brand"><div class="logo">♡</div><div><h1>Pupii Server</h1><div class="muted">Private AI control panel</div></div>{% if logged %}<form class="top-actions" method="post" action="/admin/logout"><button class="secondary">Log out</button></form>{% endif %}</header>
 {% if message %}<div class="notice {{ 'error' if error else 'success' }}">{{message}}</div>{% endif %}
-{% if not logged %}<section class="card" style="max-width:440px;margin:7vh auto"><h2>Welcome back</h2><p class="muted">Sign in to manage your Pupii server.</p><form method="post" action="/admin/login"><label class="field"><span>Username</span><input name="username" autocomplete="username" required autofocus></label><label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label><button type="submit" style="width:100%">Sign in</button></form><p class="muted small">First login: admin / admin. You must change this password before accessing settings.</p></section>
-{% elif must_change %}<section class="card" style="max-width:520px;margin:6vh auto"><span class="pill">FIRST LOGIN SETUP</span><h2 style="margin-top:12px">Change your default password</h2><p class="muted">The default login is only for initial setup. Choose a new password (at least 12 characters) to continue.</p><form method="post" action="/admin/change-password"><label class="field"><span>New password</span><input type="password" name="password" minlength="12" autocomplete="new-password" required></label><label class="field"><span>Confirm new password</span><input type="password" name="confirm" minlength="12" autocomplete="new-password" required></label><button>Set password and continue</button></form></section>
+{% if not logged %}<section class="card" style="max-width:440px;margin:7vh auto"><h2>Welcome back</h2><p class="muted">Sign in to manage your Pupii server.</p><form method="post" action="/admin/login"><label class="field"><span>Username</span><input name="username" autocomplete="username" required autofocus></label><label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label><button type="submit" style="width:100%">Sign in</button></form><p class="muted small">{% if setup_missing %}Admin sign-in is disabled. Set the PUPII_ADMIN_PASSWORD variable (at least 12 characters) on the server and restart it.{% else %}First login uses the password in the server's PUPII_ADMIN_PASSWORD variable. You must change it before accessing settings.{% endif %}</p></section>
+{% elif must_change %}<section class="card" style="max-width:520px;margin:6vh auto"><span class="pill">FIRST LOGIN SETUP</span><h2 style="margin-top:12px">Change your default password</h2><p class="muted">The setup password is only for first sign-in. Choose a different password (at least 12 characters) to continue. Chat stays disabled until you do.</p><form method="post" action="/admin/change-password"><label class="field"><span>New password</span><input type="password" name="password" minlength="12" autocomplete="new-password" required></label><label class="field"><span>Confirm new password</span><input type="password" name="confirm" minlength="12" autocomplete="new-password" required></label><button>Set password and continue</button></form></section>
 {% else %}<div class="row"><div><span class="pill">ADMINISTRATOR</span><p class="muted">Configure the remote AI inference endpoint and plugin instructions.</p></div><div class="muted small">{{username}}</div></div>
 <section class="card"><div class="row"><div><h2 style="margin:0 0 6px">Conversation viewer</h2><p class="muted" style="margin:0">Read saved Pupii conversations and their message history.</p></div><a class="button" href="/admin/chat">View chat</a></div></section>
 <section class="card"><div class="row"><div><h2 style="margin:0 0 6px">Error log</h2><p class="muted" style="margin:0">Inspect recent server warnings and tracebacks when something fails.</p></div><a class="button" href="/admin/errors">View error log</a></div></section>
-<section class="card"><h2>AI module</h2><form method="post" action="/admin/settings"><div class="grid"><label class="field"><span>Selected module</span><select name="module" id="module" onchange="moduleChanged()">{% for key,mod in modules.items() %}<option value="{{key}}" {{'selected' if settings.module==key else ''}}>{{mod.label}}</option>{% endfor %}</select></label><label class="field" id="modelField"><span>Model name</span><input name="model" id="model" value="{{settings.model}}"></label></div><label class="field hide" id="localModelField"><span>Local model file (server/module)</span><select id="local_model" name="local_model"><option value="">-- Select a model file --</option>{% for filename in local_models %}<option value="{{filename}}" {{'selected' if settings.model==filename else ''}}>{{filename}}</option>{% endfor %}</select><span class="muted small">Folder: {{module_dir}} · <a href="/">Refresh list</a></span></label><p class="muted small module-hint" id="moduleHint"></p><label class="field" id="baseUrlField"><span>API base URL</span><input name="base_url" id="base_url" value="{{settings.base_url}}" placeholder="https://provider.example/v1"></label><label class="field" id="apiKeyField"><span>API key (leave blank to keep current)</span><input type="password" name="api_key" autocomplete="new-password" placeholder="{{'Configured — saved securely on this server' if settings.api_key else 'Paste provider key here'}}"></label><label class="field"><span>System instructions / personality</span><textarea name="system_prompt">{{settings.system_prompt}}</textarea></label><button type="submit">Save AI settings</button></form></section>
+<section class="card"><h2>AI module</h2><form method="post" action="/admin/settings"><div class="grid"><label class="field"><span>Selected module</span><select name="module" id="module" onchange="moduleChanged()">{% for key,mod in modules.items() %}<option value="{{key}}" {{'selected' if settings.module==key else ''}}>{{mod.label}}</option>{% endfor %}</select></label><label class="field" id="modelField"><span>Model name</span><input name="model" id="model" value="{{settings.model}}"></label></div><label class="field hide" id="localModelField"><span>Local model file (server/module)</span><select id="local_model" name="local_model"><option value="">-- Select a model file --</option>{% for filename in local_models %}<option value="{{filename}}" {{'selected' if settings.model==filename else ''}}>{{filename}}</option>{% endfor %}</select><span class="muted small">Folder: {{module_dir}} · <a href="/">Refresh list</a></span></label><p class="muted small module-hint" id="moduleHint"></p><label class="field" id="baseUrlField"><span>API base URL</span><input name="base_url" id="base_url" value="{{settings.base_url}}" placeholder="https://provider.example/v1"></label>{% if env_secrets %}<p class="muted small">Provider keys are read from server environment variables: HF_TOKEN (Hugging Face), OPENAI_API_KEY (OpenAI) or PUPII_PROVIDER_API_KEY (other providers).</p>{% endif %}<label class="field {{'hide' if env_secrets}}" id="apiKeyField" {{'data-env' if env_secrets}}><span>API key (leave blank to keep current)</span><input type="password" name="api_key" autocomplete="new-password" placeholder="{{'Configured — saved securely on this server' if settings.api_key else 'Paste provider key here'}}"></label><label class="field"><span>System instructions / personality</span><textarea name="system_prompt">{{settings.system_prompt}}</textarea></label><button type="submit">Save AI settings</button></form></section>
 <section class="card"><h2>Load ChatGPT plugin</h2><p class="muted">Upload a plugin package (.zip), a standalone manifest (.json), or paste plugin instructions. ZIP imports read supported manifest and instruction files without extracting the archive. Importing does not automatically execute external plugin APIs or grant tools.</p><form method="post" action="/admin/plugin" enctype="multipart/form-data"><label class="field"><span>Plugin package (.zip) or manifest (.json, optional)</span><input type="file" name="plugin_file" accept=".zip,application/zip,.json,application/json"></label><label class="field"><span>Plugin instructions / description</span><textarea name="instructions" placeholder="Paste the plugin's instructions or description here...">{{settings.plugin_instructions}}</textarea></label><label class="field"><span>Plugin name (optional)</span><input name="plugin_name" value="{{settings.plugin_name}}" placeholder="Imported plugin"></label><div class="row"><button type="submit">Save plugin</button>{% if settings.plugin_name %}<span class="pill">Loaded: {{settings.plugin_name}}</span>{% else %}<span class="muted small">No plugin loaded yet</span>{% endif %}</div></form></section>
 <section class="card"><h2>Server status</h2><div class="grid"><div><span class="muted small">Chat API</span><p><span class="pill">/chat</span></p></div><div><span class="muted small">Data storage</span><p>SQLite · persistent</p></div><div><span class="muted small">Provider key</span><p>{{'Configured' if settings.api_key else 'Not configured'}}</p></div></div><p class="muted small">Chat requests are forwarded to the configured AI inference API. Run the model on that inference host; this web app does not install or load the model.</p></section>
-{% endif %}</main><script>const modules={{ modules|tojson }};function moduleChanged(){const k=document.getElementById('module').value,m=modules[k],aiServer=k==='ai_server',local=k==='local';document.getElementById('moduleHint').textContent=m.hint;document.getElementById('localModelField').classList.toggle('hide',!local);document.getElementById('modelField').classList.toggle('hide',aiServer||local);document.getElementById('baseUrlField').classList.toggle('hide',aiServer||local);document.getElementById('apiKeyField').classList.toggle('hide',aiServer||local);document.getElementById('model').required=!aiServer&&!local;document.getElementById('base_url').required=!aiServer&&!local;document.getElementById('local_model').required=local;if(aiServer){document.getElementById('base_url').value=m.base_url;document.getElementById('model').value='';}else if(local){document.getElementById('model').value=document.getElementById('local_model').value;}else if(k!=='custom'){document.getElementById('base_url').value=m.base_url;document.getElementById('model').value=m.model;}document.getElementById('local_model').onchange=function(){document.getElementById('model').value=this.value;};}if(document.getElementById('module')){moduleChanged();}</script></body></html>'''
+{% endif %}</main><script>const modules={{ modules|tojson }};function moduleChanged(){const k=document.getElementById('module').value,m=modules[k],aiServer=k==='ai_server',local=k==='local';document.getElementById('moduleHint').textContent=m.hint;document.getElementById('localModelField').classList.toggle('hide',!local);document.getElementById('modelField').classList.toggle('hide',aiServer||local);document.getElementById('baseUrlField').classList.toggle('hide',aiServer||local);document.getElementById('apiKeyField').classList.toggle('hide',aiServer||local||'env' in document.getElementById('apiKeyField').dataset);document.getElementById('model').required=!aiServer&&!local;document.getElementById('base_url').required=!aiServer&&!local;document.getElementById('local_model').required=local;if(aiServer){document.getElementById('base_url').value=m.base_url;document.getElementById('model').value='';}else if(local){document.getElementById('model').value=document.getElementById('local_model').value;}else if(k!=='custom'){document.getElementById('base_url').value=m.base_url;document.getElementById('model').value=m.model;}document.getElementById('local_model').onchange=function(){document.getElementById('model').value=this.value;};}if(document.getElementById('module')){moduleChanged();}</script></body></html>'''
 
 def _connect():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -46,7 +48,8 @@ def _connect():
     db.execute("CREATE TABLE IF NOT EXISTS web_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     row = db.execute("SELECT username FROM admin_users LIMIT 1").fetchone()
     if row is None:
-        db.execute("INSERT INTO admin_users(username,password_hash,must_change) VALUES(?,?,1)", ("admin", _hash("admin")))
+        # No default password: "!" matches nothing until PUPII_ADMIN_PASSWORD is applied.
+        db.execute("INSERT INTO admin_users(username,password_hash,must_change) VALUES(?,?,1)", ("admin", "!"))
     db.commit()
     return db
 
@@ -62,6 +65,50 @@ def _check(password, encoded):
     except (ValueError, TypeError):
         return False
 
+def _bootstrap_credentials():
+    """Return (username, password) for first sign-in, password None if unset or weak."""
+    username = os.environ.get("PUPII_ADMIN_USERNAME", "").strip() or "admin"
+    password = os.environ.get("PUPII_ADMIN_PASSWORD", "")
+    return username, password if is_strong_password(password, username) else None
+
+def admin_setup_complete():
+    """True once an administrator has chosen their own password."""
+    db = _connect()
+    try:
+        return db.execute("SELECT 1 FROM admin_users WHERE must_change=0").fetchone() is not None
+    finally: db.close()
+
+def _sync_bootstrap_admin():
+    """Make an unclaimed account match PUPII_ADMIN_PASSWORD (replaces legacy admin/admin).
+
+    Does nothing once an administrator has changed their password.
+    """
+    username, password = _bootstrap_credentials()
+    db = _connect()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM admin_users WHERE must_change=0").fetchone() is None:
+            row = db.execute("SELECT password_hash FROM admin_users WHERE username=?", (username,)).fetchone()
+            current = row["password_hash"] if row else None
+            matches = current is not None and (_check(password, current) if password else current == "!")
+            others = db.execute("SELECT 1 FROM admin_users WHERE username<>?", (username,)).fetchone()
+            if not matches or others:
+                db.execute("DELETE FROM admin_users")
+                db.execute("DELETE FROM admin_sessions")
+                db.execute("INSERT INTO admin_users(username,password_hash,must_change) VALUES(?,?,1)",
+                           (username, _hash(password) if password else "!"))
+        db.commit()
+    finally: db.close()
+
+def _provider_api_key(module, saved):
+    """On Railway keys come only from environment variables, matched to the provider."""
+    if on_railway():
+        name = {"huggingface": "HF_TOKEN", "openai": "OPENAI_API_KEY"}.get(module, "PUPII_PROVIDER_API_KEY")
+        return os.environ.get(name, "")
+    if saved is not None:
+        return saved
+    return os.environ.get("HF_TOKEN", os.environ.get("OPENAI_API_KEY", ""))
+
 def _settings():
     db = _connect()
     try:
@@ -69,7 +116,7 @@ def _settings():
     finally: db.close()
     module = values.get("module", "ai_server")
     default_module = MODULES.get(module, MODULES["ai_server"])
-    return {"module":module,"base_url":values.get("base_url",default_module["base_url"]),"model":values.get("model",default_module["model"]),"api_key":values.get("api_key",os.environ.get("HF_TOKEN",os.environ.get("OPENAI_API_KEY",""))),"system_prompt":values.get("system_prompt",os.environ.get("PUPII_SYSTEM_PROMPT","You are Pupii, a playful, affectionate, cheeky, and helpful assistant. Be warm, practical, honest about limitations, and concise by default. Always speak directly to the user in dialogue; never narrate roleplay actions, stage directions, scene-setting, or inner thoughts, even during roleplay.")),"plugin_name":values.get("plugin_name",""),"plugin_instructions":values.get("plugin_instructions","")}
+    return {"module":module,"base_url":values.get("base_url",default_module["base_url"]),"model":values.get("model",default_module["model"]),"api_key":_provider_api_key(module,values.get("api_key")),"system_prompt":values.get("system_prompt",os.environ.get("PUPII_SYSTEM_PROMPT","You are Pupii, a playful, affectionate, cheeky, and helpful assistant. Be warm, practical, honest about limitations, and concise by default. Always speak directly to the user in dialogue; never narrate roleplay actions, stage directions, scene-setting, or inner thoughts, even during roleplay.")),"plugin_name":values.get("plugin_name",""),"plugin_instructions":values.get("plugin_instructions","")}
 
 def list_local_models():
     """List candidate model files in the existing server/module directory."""
@@ -104,7 +151,7 @@ def _page(message="", error=False):
     user = _admin()
     logged = user is not None
     settings = _settings()
-    return render_template_string(HTML, logged=logged, must_change=bool(user["must_change"]) if user else False, username=user["username"] if user else "", settings=settings, modules=MODULES, local_models=list_local_models(), module_dir=str(MODULE_DIR), message=message, error=error)
+    return render_template_string(HTML, logged=logged, must_change=bool(user["must_change"]) if user else False, username=user["username"] if user else "", settings=settings, modules=MODULES, local_models=list_local_models(), module_dir=str(MODULE_DIR), message=message, error=error, env_secrets=on_railway(), setup_missing=not admin_setup_complete() and _bootstrap_credentials()[1] is None)
 
 def register_admin_panel(app):
     def home():
@@ -117,10 +164,17 @@ def register_admin_panel(app):
     @app.post("/admin/login")
     def admin_login():
         username, password = request.form.get("username", "").strip(), request.form.get("password", "")
+        wait = login_retry_after("admin")
+        if wait:
+            response = make_response(_page("Too many sign-in attempts. Try again later.", True), 429)
+            response.headers["Retry-After"] = str(wait)
+            return response
+        _sync_bootstrap_admin()
         db = _connect()
         try: row = db.execute("SELECT username,password_hash,must_change FROM admin_users WHERE username=?", (username,)).fetchone()
         finally: db.close()
         if not row or not _check(password, row["password_hash"]): return _page("Incorrect username or password.", True), 401
+        login_succeeded("admin")
         token = secrets.token_urlsafe(32)
         db = _connect()
         try:
@@ -135,9 +189,15 @@ def register_admin_panel(app):
         user = _admin()
         if not user: return redirect("/")
         password, confirm = request.form.get("password", ""), request.form.get("confirm", "")
-        if len(password) < 12 or password != confirm: return _page("Passwords must match and be at least 12 characters.", True), 400
+        if password != confirm or not is_strong_password(password, user["username"]):
+            return _page("Passwords must match, be at least %d characters and not be a common or repetitive password." % MIN_PASSWORD_CHARS, True), 400
         db = _connect()
         try:
+            row = db.execute("SELECT password_hash FROM admin_users WHERE username=?", (user["username"],)).fetchone()
+            if _check(password, row["password_hash"]) or password == os.environ.get("PUPII_ADMIN_PASSWORD", ""):
+                return _page("Choose a password different from the current and setup passwords.", True), 400
+            current_session = hashlib.sha256(request.cookies.get(COOKIE, "").encode()).hexdigest()
+            db.execute("DELETE FROM admin_sessions WHERE token_hash<>?", (current_session,))
             db.execute("UPDATE admin_users SET password_hash=?,must_change=0 WHERE username=?", (_hash(password), user["username"]))
             db.commit()
         finally: db.close()
@@ -171,7 +231,7 @@ def register_admin_panel(app):
             return _page("Enter a valid HTTP(S) base URL and model name.", True), 400
         values = {"module":module,"base_url":base_url,"model":model,"system_prompt":request.form.get("system_prompt", "").strip()}
         key = request.form.get("api_key", "").strip()
-        if key: values["api_key"] = key
+        if key and not on_railway(): values["api_key"] = key
         _save(values)
         return _page("AI settings saved.")
     @app.post("/admin/plugin")
@@ -279,7 +339,7 @@ def register_admin_panel(app):
         db = _connect()
         try:
             chats = db.execute(
-                "SELECT conversation_id, title, updated_at FROM chats ORDER BY updated_at DESC"
+                "SELECT conversation_id, title, owner, updated_at FROM chats ORDER BY updated_at DESC"
             ).fetchall()
             selected_id = request.args.get("conversation_id", "").strip()
             selected = next((chat for chat in chats if chat["conversation_id"] == selected_id), None)
@@ -295,7 +355,7 @@ def register_admin_panel(app):
             db.close()
 
         viewer = r"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pupii Chat History</title><style>
-        :root{color-scheme:dark;--bg:#101019;--panel:#191925;--line:#303044;--text:#f4f1fa;--muted:#aaa5bd;--pink:#f07bbd;--purple:#a58bfa}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#342044 0,transparent 45%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,sans-serif}main{max-width:1100px;margin:auto;padding:24px 14px 50px}a{color:#f5a7d2}.layout{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:16px}.card{background:#191925ed;border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}.muted{color:var(--muted)}.chat-list{display:grid;gap:8px;margin-top:14px}.chat-link{display:block;padding:11px;border:1px solid var(--line);border-radius:10px;text-decoration:none;overflow-wrap:anywhere}.chat-link.active{border-color:var(--pink);background:#30263a}.messages{display:flex;flex-direction:column;gap:12px;margin-top:18px}.message{white-space:pre-wrap;overflow-wrap:anywhere;padding:13px 15px;border-radius:14px;max-width:95%;background:#242438;border:1px solid var(--line)}.message.user{align-self:flex-end;background:#38253d;border-color:#69405e}.message.assistant{align-self:flex-start}.role{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}.time{font-size:11px;color:var(--muted);margin-top:8px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}button{border:0;border-radius:9px;padding:10px 13px;background:linear-gradient(110deg,var(--pink),var(--purple));font-weight:700;cursor:pointer}@media(max-width:680px){.layout{grid-template-columns:1fr}.message{max-width:100%}}</style></head><body><main><div class="top"><div><h1 style="margin:0">Pupii Chat History</h1><p class="muted">Read-only view of saved conversations.</p></div><a href="/">← Back to server panel</a></div><div class="layout"><aside class="card"><h2 style="margin-top:0">Conversations</h2>{% if chats %}<nav class="chat-list">{% for chat in chats %}<a class="chat-link {{'active' if selected and chat.conversation_id==selected.conversation_id else ''}}" href="/admin/chat?conversation_id={{chat.conversation_id|urlencode}}"><strong>{{chat.title}}</strong><div class="muted" style="font-size:12px;margin-top:5px">{{chat.updated_at|datetime_display}}</div><div class="muted" style="font-size:11px;margin-top:5px">{{chat.conversation_id}}</div></a>{% endfor %}</nav>{% else %}<p class="muted">No conversations saved yet.</p>{% endif %}</aside><section class="card"><h2 style="margin-top:0">{{selected.title if selected else 'No conversation selected'}}</h2>{% if selected %}<p class="muted" style="font-size:12px">Conversation ID: {{selected.conversation_id}}</p>{% if messages %}<div class="messages">{% for message in messages %}<article class="message {{message.role}}"><div class="role">{{message.role}}</div><div>{{message.content}}</div><div class="time">{{message.created_at|datetime_display}}</div></article>{% endfor %}</div>{% else %}<p class="muted">This conversation has no messages yet.</p>{% endif %}{% else %}<p class="muted">Send a message from the app to create a conversation.</p>{% endif %}</section></div></main></body></html>"""
+        :root{color-scheme:dark;--bg:#101019;--panel:#191925;--line:#303044;--text:#f4f1fa;--muted:#aaa5bd;--pink:#f07bbd;--purple:#a58bfa}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#342044 0,transparent 45%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,sans-serif}main{max-width:1100px;margin:auto;padding:24px 14px 50px}a{color:#f5a7d2}.layout{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:16px}.card{background:#191925ed;border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}.muted{color:var(--muted)}.chat-list{display:grid;gap:8px;margin-top:14px}.chat-link{display:block;padding:11px;border:1px solid var(--line);border-radius:10px;text-decoration:none;overflow-wrap:anywhere}.chat-link.active{border-color:var(--pink);background:#30263a}.messages{display:flex;flex-direction:column;gap:12px;margin-top:18px}.message{white-space:pre-wrap;overflow-wrap:anywhere;padding:13px 15px;border-radius:14px;max-width:95%;background:#242438;border:1px solid var(--line)}.message.user{align-self:flex-end;background:#38253d;border-color:#69405e}.message.assistant{align-self:flex-start}.role{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}.time{font-size:11px;color:var(--muted);margin-top:8px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}button{border:0;border-radius:9px;padding:10px 13px;background:linear-gradient(110deg,var(--pink),var(--purple));font-weight:700;cursor:pointer}@media(max-width:680px){.layout{grid-template-columns:1fr}.message{max-width:100%}}</style></head><body><main><div class="top"><div><h1 style="margin:0">Pupii Chat History</h1><p class="muted">Read-only view of saved conversations.</p></div><a href="/">← Back to server panel</a></div><div class="layout"><aside class="card"><h2 style="margin-top:0">Conversations</h2>{% if chats %}<nav class="chat-list">{% for chat in chats %}<a class="chat-link {{'active' if selected and chat.conversation_id==selected.conversation_id else ''}}" href="/admin/chat?conversation_id={{chat.conversation_id|urlencode}}"><strong>{{chat.title}}</strong> <span class="muted">{{chat.owner or 'unassigned'}}</span><div class="muted" style="font-size:12px;margin-top:5px">{{chat.updated_at|datetime_display}}</div><div class="muted" style="font-size:11px;margin-top:5px">{{chat.conversation_id}}</div></a>{% endfor %}</nav>{% else %}<p class="muted">No conversations saved yet.</p>{% endif %}</aside><section class="card"><h2 style="margin-top:0">{{selected.title if selected else 'No conversation selected'}}</h2>{% if selected %}<p class="muted" style="font-size:12px">Conversation ID: {{selected.conversation_id}}</p>{% if messages %}<div class="messages">{% for message in messages %}<article class="message {{message.role}}"><div class="role">{{message.role}}</div><div>{{message.content}}</div><div class="time">{{message.created_at|datetime_display}}</div></article>{% endfor %}</div>{% else %}<p class="muted">This conversation has no messages yet.</p>{% endif %}{% else %}<p class="muted">Send a message from the app to create a conversation.</p>{% endif %}</section></div></main></body></html>"""
         def datetime_display(value):
             try:
                 return time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(int(value)))
@@ -469,4 +529,4 @@ def register_admin_panel(app):
         return jsonify({"ok": True, "message": "Local model unloaded from this worker."})
 
 
-    _connect().close()
+    _sync_bootstrap_admin()
