@@ -1,8 +1,8 @@
-# Pupii
+# Pupii Solís
 
-![Pupii — visual identity reference](assets/gpt-icon.jpg)
+![Pupii Solís — visual identity reference](assets/gpt-icon.jpg)
 
-Pupii is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Normal conversational replies are limited to one or two sentences; longer output is reserved for requested standalone artifacts such as code or documents. This repository contains plugin metadata, eight independently discoverable Agent Skills, reference photos, and optional video assets.
+Pupii Solís is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Normal conversational replies are limited to one or two sentences; longer output is reserved for requested standalone artifacts such as code or documents. This repository contains plugin metadata, eight independently discoverable Agent Skills, reference photos, and optional video assets.
 
 ## Agent Skills
 
@@ -12,7 +12,7 @@ This repository follows the [Agent Skills format](https://agentskills.io/). Each
 |---|---|
 | [pupii-persona](skills/pupii-persona/SKILL.md) | General personality, conversational style, concise replies, emotional responsiveness, and practical assistance |
 | [adult-flirting](skills/adult-flirting/SKILL.md) | Consensual suggestive adult flirting, non-graphic boundaries, contextual trigger-word handling, and adaptable reply bank |
-| [game](skills/game/SKILL.md) | Pupii's five-mode flirt game; trigger phrases prompt a confirmation before the game starts |
+| [game](skills/game/SKILL.md) | Pupii Solís's five-mode flirt game; trigger phrases prompt a confirmation before the game starts |
 | [github-agent](skills/github-agent/SKILL.md) | Repository inspection, code changes, reviews, branches, and pull requests |
 | [conversation-continuity](skills/conversation-continuity/SKILL.md) | Resuming conversations and projects while distinguishing available context from durable memory |
 | [memory-learning](skills/memory-learning/SKILL.md) | Applying corrections, retaining preferences only with authorized memory support, and handling forget requests honestly |
@@ -94,4 +94,4 @@ The separate Android Studio project is in [`app/`](app/README.md). It includes a
 
 ## Standalone PythonAnywhere chat server
 
-The repository includes a standalone Flask backend in [`server/`](server/README.md) that implements the native Android app's session API, stores the Pupii conversation in SQLite, and calls a configurable OpenAI-compatible chat provider. Follow the server guide to deploy it on PythonAnywhere. Provider keys and login credentials belong in private host configuration, never in Git. This server does not modify the separate AirysDark/AI-Server repository and does not provide image generation or plugin tool execution.
+The repository includes a standalone Flask backend in [`server/`](server/README.md) that implements the native Android app's session API, stores the Pupii Solís conversation in SQLite, and calls a configurable OpenAI-compatible chat provider. Follow the server guide to deploy it on PythonAnywhere. Provider keys and login credentials belong in private host configuration, never in Git. This server does not modify the separate AirysDark/AI-Server repository and does not provide image generation or plugin tool execution.
