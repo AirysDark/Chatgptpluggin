@@ -4,11 +4,11 @@
       "skills"
     ],
     "category": "Other",
-    "composerIcon": "./assets/gpt-icon.jpg",
+    "composerIcon": "../assets/gpt-icon.jpg",
     "defaultPrompt": [],
     "developerName": "michael",
     "displayName": "Pupii",
-    "logo": "./assets/gpt-icon.jpg",
+    "logo": "../assets/gpt-icon.jpg",
     "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Pupii can chat, assist with practical tasks and coding, and use conversation-continuity and memory-learning guidance to handle corrections and preferences responsibly. Existing photo sharing uses verified repository assets. Generating or editing images depends on image tools provided by the host and selected model. Optional ElevenLabs speech requires a separately authenticated speech-generation service; the configured voice ID alone does not enable audio playback.",
     "shortDescription": "A playful assistant for conversation, practical help, and responsible memory guidance."
   },

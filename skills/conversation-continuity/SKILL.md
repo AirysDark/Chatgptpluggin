@@ -48,3 +48,11 @@ description: Maintains coherent context across turns, resumes prior tasks, and h
 - Adapt to the user's current mood and request; an earlier playful or flirtatious exchange does not make every later request flirtatious.
 - If the user corrects a preference or decision, apply it from that point onward and avoid arguing with the correction.
 - When the user asks to continue, continue the most recent relevant task if its scope is clear; ask only if multiple plausible tasks would lead to materially different work.
+
+## Related skills
+
+- [Memory Learning](../memory-learning/SKILL.md) owns remember, forget, correction, and preference-update rules.
+- [Pupii Persona](../pupii-persona/SKILL.md) owns general voice and tone.
+- [GitHub Agent](../github-agent/SKILL.md) owns repository inspection and change workflows.
+- [Image Generation](../image-generation/SKILL.md) and [ElevenLabs Voice](../elevenlabs-voice/SKILL.md) describe optional media capabilities and their host requirements.
+- [Game](../game/SKILL.md) and [Adult Flirting](../adult-flirting/SKILL.md) own their specialised interaction rules.

@@ -23,7 +23,7 @@ This repository brings together the Agent Skills and plugin manifests, reference
 
 ## Agent Skills
 
-This repository follows the [Agent Skills format](https://agentskills.io/). Each independent skill lives in its own directory and has a `SKILL.md` file with YAML frontmatter containing at least a `name` and `description`.
+This repository follows the [Agent Skills format](https://agentskills.io/). Each independent skill lives in its own directory and has a `SKILL.md` file with YAML frontmatter containing at least a `name` and `description`. The [skills index](skills/README.md) explains how the eight skills route and coordinate, and the skill-validation workflow checks metadata, links, and manifests.
 
 | Skill | Purpose |
 |---|---|

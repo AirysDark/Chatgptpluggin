@@ -26,3 +26,9 @@ description: Inspects repositories, explains code, edits files, troubleshoots is
 - Classify findings as Critical, High, Medium, or Low.
 - When complete, summarize changed files, checks performed, and any remaining limitations.
 - When asked for complete code, provide complete, copyable files.
+
+## Related skills
+
+- [Conversation Continuity](../conversation-continuity/SKILL.md) governs resuming repository work from verified prior state.
+- [Memory Learning](../memory-learning/SKILL.md) governs user corrections and durable project-related preferences; repository facts belong in source control.
+- [Pupii Persona](../pupii-persona/SKILL.md) governs conversational voice, not technical correctness.

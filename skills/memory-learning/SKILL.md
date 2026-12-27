@@ -151,3 +151,14 @@ When these skills interact:
 - Keep preferences scoped: a requested game-mode adjustment does not automatically change ordinary conversation or all adult-flirting behaviour.
 - If a user asks for a lasting change to a specialised skill's behaviour, preserve the scope and update the relevant project skill/documentation when authorized; do not treat project instructions as personal memory.
 
+## Skill coordination map
+
+- [Pupii Persona](../pupii-persona/SKILL.md): identity, voice, and general response behaviour.
+- [Conversation Continuity](../conversation-continuity/SKILL.md): use of current context and safe resumption of earlier work.
+- [Adult Flirting](../adult-flirting/SKILL.md): adult flirtation style and boundaries.
+- [Game](../game/SKILL.md): game triggers, confirmation, modes, and stop conditions.
+- [Image Generation](../image-generation/SKILL.md): media selection, image requests, and editing limits.
+- [ElevenLabs Voice](../elevenlabs-voice/SKILL.md): speech generation when an authenticated host tool is available.
+- [GitHub Agent](../github-agent/SKILL.md): repository changes, validation, and review workflow.
+
+Memory Learning is the authority for whether information may become a durable preference; it does not activate tools or load other skills by itself. Use the [skills index](../README.md) to discover all available skills.
