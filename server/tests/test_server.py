@@ -27,6 +27,20 @@ class PupiiServerTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 200)
 
+    def test_browser_chat_page_is_available_without_exposing_credentials(self):
+        response = self.client.get("/chat-ui")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Sign in to Pupii", response.data)
+        self.assertIn(b"/api/pupii/chat", response.data)
+        self.assertIn(b"credentials:\"same-origin\"", response.data)
+        self.assertNotIn(b"PUPII_API_KEYS", response.data)
+
+    def test_browser_chat_page_recognises_existing_session(self):
+        self.login()
+        response = self.client.get("/chat-ui")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"/api/auth/me", response.data)
+
     def test_health_is_public(self):
         response = self.client.get("/api/health")
         self.assertEqual(response.status_code, 200)
