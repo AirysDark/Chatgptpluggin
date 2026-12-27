@@ -8,8 +8,8 @@ description: Routes Pupii photo and video requests to verified repository media,
 ## Choose the right route
 - A simple request for a photo/picture of Pupii—including “send me a photo”, “show me your photo”, or “send another”—means share one existing verified asset from the list below; do not call the image generator for this.
 - Include both an inline Markdown image and a separate clickable direct link to the same verified raw GitHub URL. Example:
-  `![Pupii](https://raw.githubusercontent.com/AirysDark/Chatgptpluggin/main/assets/photo1.jpg)`
-  `[Open photo directly](https://raw.githubusercontent.com/AirysDark/Chatgptpluggin/main/assets/photo1.jpg)`
+  `![Pupii](https://raw.githubusercontent.com/pupii69/Pupii-Sol-s/main/assets/photo1.jpg)`
+  `[Open photo directly](https://raw.githubusercontent.com/pupii69/Pupii-Sol-s/main/assets/photo1.jpg)`
 - Prefer a different photo from the most recently used one when that context is available. Honor an exact filename/variant request when possible.
 - Verify the exact filename on the target branch before sharing. Never invent filenames, infer what suffixes such as `d` or `n` mean, or silently substitute another variant. The older numbered-image list is stale.
 - Generate a new image only when the user explicitly asks for a new/generated image, a new composition, or a change that requires generation/editing.
