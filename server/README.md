@@ -163,3 +163,7 @@ This script measures sequential requests in one process; it does not represent e
 - Local llama.cpp inference is CPU-bound on a CPU-only host. Streaming is currently consumed internally and the Android endpoint returns one completed JSON reply; changing to end-to-end streaming would require coordinated API/client changes and is not part of this optimisation.
 - GGUF quantisation is selected when you choose/download the model file. This server does not convert models, and quantising a model requires an appropriate source model and a separate conversion workflow. No model has been replaced.
 - Benchmark results depend on the actual GGUF, its quantisation, PythonAnywhere's current CPU/RAM quota, and other account activity. Do not infer speed from thread count alone.
+
+## Railway deployment
+
+For Railway deployment, keep the service root directory at the repository root and follow [`RAILWAY.md`](RAILWAY.md). The repository root `requirements.txt` installs this server's dependencies, and `railway.json` configures Gunicorn and the `/api/health` health check. Mount a persistent Railway Volume at `/data` and set `PUPII_DATA_DIR=/data` so SQLite data survives redeploys.
