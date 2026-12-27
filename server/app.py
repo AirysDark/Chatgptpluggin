@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib, hmac, json, os, secrets, sqlite3, time, urllib.error, urllib.request, logging, threading
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from flask import Flask, g, jsonify, make_response, request, send_from_directory
+from flask import Flask, g, jsonify, make_response, redirect, request, send_from_directory
 from security import (chat_retry_after, is_strong_password, login_retry_after,
                       login_succeeded, presented_api_key, user_for_api_key)
 
@@ -217,6 +217,12 @@ def _ensure_pupii_chat(user):
             "SELECT conversation_id, title, updated_at FROM chats WHERE conversation_id = ?", (conversation_id,)
         ).fetchone()
     return row
+
+@app.get("/studio")
+def studio_entry():
+    """Send visitors to the authenticated Studio page served from docs/studio.html."""
+    return redirect("/docs")
+
 
 @app.get("/")
 def index():
