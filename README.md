@@ -2,6 +2,8 @@
 
 ![Pupii Solís — visual identity reference](assets/gpt-icon.jpg)
 
+**Website:** [Pupii Solís](https://pupii-server-production.up.railway.app/)
+
 Pupii Solís is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Ordinary chat is concise by default, while technical help and requested standalone artifacts receive the detail they need.
 
 This repository brings together the Agent Skills and plugin manifests, reference media, a standalone Android chat app, a Flask chat server, an optional AI Server client adapter, and a separate ElevenLabs text-to-speech MCP service. These are related project components, but they are **not one automatically connected runtime**: each integration must be configured and hosted separately.
@@ -21,7 +23,7 @@ This repository brings together the Agent Skills and plugin manifests, reference
 
 ## Agent Skills
 
-This repository follows the [Agent Skills format](https://agentskills.io/). Each independent skill lives in its own directory and has a `SKILL.md` file with YAML frontmatter containing at least a `name` and `description`.
+This repository follows the [Agent Skills format](https://agentskills.io/). Each independent skill lives in its own directory and has a `SKILL.md` file with YAML frontmatter containing at least a `name` and `description`. The [skills index](skills/README.md) explains how the eight skills route and coordinate, and the skill-validation workflow checks metadata, links, and manifests.
 
 | Skill | Purpose |
 |---|---|
@@ -94,14 +96,19 @@ Build requirements and command are documented in [`app/README.md`](app/README.md
 
 The [`server/`](server/) directory contains a separate Flask backend and browser-based admin panel. See [`server/README.md`](server/README.md) for deployment instructions and provider configuration.
 
-At a high level, the server:
+At a high level, the deployed server:
 
-- Exposes a health check and text-chat API routes used by the Android app.
-- Persists conversations and messages in SQLite.
-- Supports configured remote provider options and an optional local GGUF runtime when the host has the required runtime and resources.
-- Keeps provider credentials in server-side environment/private configuration.
+- Exposes a health check and authenticated text-chat API routes used by compatible clients.
+- Requires an API key or authenticated login session for `/chat` and `/api/pupii/chat`.
+- Applies a limit of 20 chat requests per minute per IP.
+- Locks admin and API login after five failed attempts for 15 minutes.
+- Keeps conversations separate by user.
+- Requires a permanent admin password before chat access is enabled; the old `admin` / `admin` default credentials are disabled.
+- Reads provider credentials only from server-side environment variables and keeps them out of client code.
 
-**Important:** this server is text-chat infrastructure. It does not currently provide image generation or execute imported plugin API actions. Its chat endpoint is not authenticated in the current documented setup; anyone who can reach a public endpoint may be able to submit chat requests. Add suitable access controls and rate limits before exposing it publicly. Never commit provider keys, admin passwords, or other secrets.
+**Live deployment:** [https://pupii-server-production.up.railway.app](https://pupii-server-production.up.railway.app). The health check is available at [`/api/health`](https://pupii-server-production.up.railway.app/api/health). The Railway service uses environment variables for `PUPII_ADMIN_PASSWORD`, `PUPII_API_KEYS`, and a provider credential (`HF_TOKEN`, `OPENAI_API_KEY`, or `PUPII_PROVIDER_API_KEY`). See [`server/AUTHENTICATION.md`](server/AUTHENTICATION.md) for client authentication and setup details. Never commit provider keys, API keys, admin passwords, or other secrets.
+
+**Important limitations:** this server is text-chat infrastructure. It does not currently provide image generation or execute imported plugin API actions. The optional AI Server adapter at `https://ai-server.ddns.net` controls its own memory behavior; separate server-side user conversations do not guarantee isolation or persistent memory inside that upstream provider. The Android app currently sends no API key, so it cannot authenticate against this protected server until the app's client authentication is updated.
 
 ## ElevenLabs voice MCP server
 

@@ -79,3 +79,10 @@ The counts in the headings are directory labels; use the explicit filenames as t
 - GitHub may play a video in a supported browser, but inline playback depends on the host app. Never say playback has started unless confirmed; offer the GitHub file page or raw media URL if playback fails.
 - Do not assume an introduction video exists or automatically share a video on greeting; only share a requested or verified video.
 - Do not create a gallery of existing references unless the user asks to view them.
+
+## Related skills
+
+- [Pupii Persona](../pupii-persona/SKILL.md) governs how Pupii communicates about creative requests.
+- [Conversation Continuity](../conversation-continuity/SKILL.md) helps identify the correct supplied image or prior creative decision.
+- [Memory Learning](../memory-learning/SKILL.md) governs explicitly authorized durable image-style preferences; one image prompt is not automatically a permanent preference.
+- [ElevenLabs Voice](../elevenlabs-voice/SKILL.md) covers optional speech, a separate capability.

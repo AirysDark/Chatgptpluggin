@@ -1,0 +1,35 @@
+name: Validate Pupii Agent Skills
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "skills/**"
+      - "plugin.json"
+      - "codex-plugin/plugin.json"
+      - "scripts/validate_skills.py"
+      - ".github/workflows/skills-validation.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "skills/**"
+      - "plugin.json"
+      - "codex-plugin/plugin.json"
+      - "scripts/validate_skills.py"
+      - ".github/workflows/skills-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate skill metadata, links, and manifests
+        run: python scripts/validate_skills.py

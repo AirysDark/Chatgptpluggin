@@ -9,6 +9,7 @@ os.environ["PUPII_LOGIN_EMAIL"] = "test@example.com"
 os.environ["PUPII_LOGIN_PASSWORD"] = "test-password"
 os.environ["OPENAI_API_KEY"] = "test-key"
 
+import support
 from app import app
 import webpanel
 
@@ -17,24 +18,28 @@ class PupiiServerTests(unittest.TestCase):
     def setUp(self):
         app.config.update(TESTING=True)
         self.client = app.test_client()
-        # Each test starts with a clean default admin login; these tests share
-        # one temporary SQLite database for the module's lifetime.
-        db = webpanel._connect()
-        try:
-            db.execute(
-                "UPDATE admin_users SET password_hash=?, must_change=1",
-                (webpanel._hash("admin"),),
-            )
-            db.execute("DELETE FROM admin_sessions")
-            db.commit()
-        finally:
-            db.close()
+        support.reset_state()
 
     def login(self):
+        support.reset_state(claimed=True)
         response = self.client.post("/api/auth/login", json={
             "email": "test@example.com", "password": "test-password"
         })
         self.assertEqual(response.status_code, 200)
+
+    def test_browser_chat_page_is_available_without_exposing_credentials(self):
+        response = self.client.get("/chat-ui")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Sign in to Pupii", response.data)
+        self.assertIn(b"/api/pupii/chat", response.data)
+        self.assertIn(b"credentials:\"same-origin\"", response.data)
+        self.assertNotIn(b"PUPII_API_KEYS", response.data)
+
+    def test_browser_chat_page_recognises_existing_session(self):
+        self.login()
+        response = self.client.get("/chat-ui")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"/api/auth/me", response.data)
 
     def test_health_is_public(self):
         response = self.client.get("/api/health")
@@ -48,19 +53,16 @@ class PupiiServerTests(unittest.TestCase):
         self.assertTrue(any(c["title"].lower() == "pupii" for c in response.get_json()["chats"]))
 
     def test_invalid_login_rejected(self):
+        support.reset_state(claimed=True)
         response = self.client.post("/api/auth/login", json={"email": "wrong", "password": "wrong"})
         self.assertEqual(response.status_code, 401)
 
-    def test_chat_does_not_require_login(self):
-        # The Android app uses the dedicated endpoint without app credentials.
-        # Mock inference so this test never calls a real provider.
-        with patch("app._provider_reply", return_value="Hello from Pupii!") as provider:
+    def test_chat_requires_authentication(self):
+        support.reset_state(claimed=True)
+        with patch("app._provider_reply") as provider:
             response = self.client.post("/api/pupii/chat", json={"message": "hello"})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json()["reply"], "Hello from Pupii!")
-        self.assertTrue(response.get_json()["conversation_id"])
-        provider.assert_called_once()
-
+        self.assertEqual(response.status_code, 401)
+        provider.assert_not_called()
 
     def test_local_module_dispatches_to_local_model_and_ai_server_forwards(self):
         from app import _provider_reply
@@ -289,16 +291,18 @@ class PupiiServerTests(unittest.TestCase):
         self.assertTrue(call["stream"])
 
     def test_chat_returns_local_generation_diagnostic(self):
+        support.reset_state(claimed=True)
         with patch("app._provider_reply", side_effect=RuntimeError(
             "Local model generation failed: ValueError: test diagnostic"
         )):
-            response = self.client.post("/api/pupii/chat", json={"message": "hello"})
+            response = self.client.post("/api/pupii/chat", json={"message": "hello"}, headers=support.AUTH)
         self.assertEqual(response.status_code, 502)
         self.assertIn("ValueError: test diagnostic", response.get_json()["error"])
 
     def test_legacy_chat_alias_still_works(self):
+        support.reset_state(claimed=True)
         with patch("app._provider_reply", return_value="Hello from Pupii!") as provider:
-            response = self.client.post("/chat", json={"message": "hello"})
+            response = self.client.post("/chat", json={"message": "hello"}, headers=support.AUTH)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["reply"], "Hello from Pupii!")
         provider.assert_called_once()
@@ -326,6 +330,7 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/pupii/chat").status_code, 405)
 
     def test_chat_returns_provider_reply(self):
+        support.reset_state(claimed=True)
         self.login()
         chat = self.client.get("/api/chats").get_json()["chats"][0]
         self.client.post("/api/chats/open", json={"conversation_id": chat["conversation_id"]})
@@ -338,14 +343,14 @@ class PupiiServerTests(unittest.TestCase):
         provider.assert_called_once()
 
     def test_admin_chat_viewer_shows_saved_messages(self):
-        login = self.client.post("/admin/login", data={"username": "admin", "password": "admin"})
+        login = self.client.post("/admin/login", data={"username": "admin", "password": support.SETUP_PASSWORD})
         self.assertEqual(login.status_code, 302)
         changed = self.client.post("/admin/change-password", data={
             "password": "a-new-long-test-password", "confirm": "a-new-long-test-password"
         })
         self.assertEqual(changed.status_code, 200)
         with patch("app._provider_reply", return_value="Pupii test reply"):
-            response = self.client.post("/api/pupii/chat", json={"message": "Show this in history"})
+            response = self.client.post("/api/pupii/chat", json={"message": "Show this in history"}, headers=support.AUTH)
         self.assertEqual(response.status_code, 200)
         viewer = self.client.get("/admin/chat")
         self.assertEqual(viewer.status_code, 200)
@@ -366,7 +371,7 @@ class PupiiServerTests(unittest.TestCase):
                 "2026-12-11 10:00:00 UTC ERROR app: Example traceback line\\n",
                 encoding="utf-8",
             )
-            login = self.client.post("/admin/login", data={"username": "admin", "password": "admin"})
+            login = self.client.post("/admin/login", data={"username": "admin", "password": support.SETUP_PASSWORD})
             self.assertEqual(login.status_code, 302)
             changed = self.client.post("/admin/change-password", data={
                 "password": "a-new-long-test-password", "confirm": "a-new-long-test-password"
@@ -384,7 +389,7 @@ class PupiiServerTests(unittest.TestCase):
         self.assertEqual(response.headers["Location"], "/")
 
     def test_admin_first_login_forces_password_change(self):
-        response = self.client.post("/admin/login", data={"username": "admin", "password": "admin"})
+        response = self.client.post("/admin/login", data={"username": "admin", "password": support.SETUP_PASSWORD})
         self.assertEqual(response.status_code, 302)
         page = self.client.get("/")
         self.assertIn(b"Change your default password", page.data)

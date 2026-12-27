@@ -23,3 +23,12 @@ description: Use Pupii's configured ElevenLabs voice when the user requests spok
 - The host must provide an authenticated ElevenLabs speech-generation tool/connector for actual audio generation.
 - Do not make direct network requests from the skill or invent tool names, credentials, or playback capabilities.
 - The ChatGPT plugin's skill capability cannot replace ChatGPT's built-in Voice output engine or force all native spoken replies to use an external voice.
+
+## Related skills
+
+- [Pupii Persona](../pupii-persona/SKILL.md) supplies the voice and conversational style to preserve in speech.
+- [Conversation Continuity](../conversation-continuity/SKILL.md) supplies relevant context when a spoken rendition depends on earlier turns.
+- [Memory Learning](../memory-learning/SKILL.md) governs durable preferences such as an explicitly requested ongoing speech preference.
+- [Image Generation](../image-generation/SKILL.md) covers the separate image and media workflow.
+
+This skill describes routing only; it does not install or authenticate an ElevenLabs tool.
