@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "skills"
 errors: list[str] = []
 skill_files = sorted(SKILLS.glob("*/SKILL.md"))
+CODEX_SKILLS = ROOT / "codex-plugin" / "skills"
+codex_skill_files = sorted(CODEX_SKILLS.glob("*/SKILL.md"))
 
 if not skill_files:
     errors.append("No skills/*/SKILL.md files found.")
@@ -41,7 +43,7 @@ for path in skill_files:
         errors.append(f"{path.relative_to(ROOT)}: missing description.")
 
 # Validate local Markdown links in every skill document and the skills index.
-markdown_files = skill_files + ([SKILLS / "README.md"] if (SKILLS / "README.md").exists() else [])
+markdown_files = skill_files + codex_skill_files + ([SKILLS / "README.md"] if (SKILLS / "README.md").exists() else []) + ([CODEX_SKILLS / "README.md"] if (CODEX_SKILLS / "README.md").exists() else [])
 link_pattern = re.compile(r"!??\[[^\]]*\]\(([^)]+)\)")
 for path in markdown_files:
     content = path.read_text(encoding="utf-8")
@@ -55,6 +57,15 @@ for path in markdown_files:
         resolved = (path.parent / local).resolve()
         if not resolved.exists():
             errors.append(f"{path.relative_to(ROOT)}: broken local link '{target}'.")
+
+# The Codex package must contain an identical, self-contained copy of every root skill.
+root_by_name = {path.parent.name: path for path in skill_files}
+codex_by_name = {path.parent.name: path for path in codex_skill_files}
+if set(root_by_name) != set(codex_by_name):
+    errors.append("Codex package skill inventory does not match root skills/.")
+for name in sorted(set(root_by_name) & set(codex_by_name)):
+    if root_by_name[name].read_bytes() != codex_by_name[name].read_bytes():
+        errors.append(f"Codex package copy for skill '{name}' is out of sync with skills/.")
 
 # Both package manifests must advertise skills and point to the skills directory.
 for manifest_path in (ROOT / "plugin.json", ROOT / "codex-plugin" / "plugin.json"):
@@ -77,4 +88,4 @@ if errors:
         print(f"- {error}")
     sys.exit(1)
 
-print(f"Skill validation passed: {len(skill_files)} skills, metadata, local links, and both manifests.")
+print(f"Skill validation passed: {len(skill_files)} root skills, synced Codex package copies, metadata, local links, and both manifests.")
