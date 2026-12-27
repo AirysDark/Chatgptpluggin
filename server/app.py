@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib, hmac, json, os, secrets, sqlite3, time, urllib.error, urllib.request, logging, threading
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from flask import Flask, g, jsonify, make_response, request
+from flask import Flask, g, jsonify, make_response, request, send_from_directory
 from security import (chat_retry_after, is_strong_password, login_retry_after,
                       login_succeeded, presented_api_key, user_for_api_key)
 
@@ -220,7 +220,8 @@ def _ensure_pupii_chat(user):
 
 @app.get("/")
 def index():
-    return jsonify({"service": "Pupii Server", "status": "ok", "health": "/api/health"})
+    """Serve the public Docs landing page as the Railway website home."""
+    return send_from_directory(str(APP_DIR.parent / "docs"), "index.html")
 
 
 @app.get("/chat-ui")
