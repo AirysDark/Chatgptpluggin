@@ -29,7 +29,7 @@ All paths below were checked on the `main` branch. Direct raw links use:
 - `Images/Anima/flux2klein-9b-edit-1797011311608.jpg`
 - `Images/Anima/flux2klein-9b-edit-1797011792612.jpg`
 
-### `Images/Doggy/` (10 images)
+### `Images/Doggy/` (11 images)
 - `Images/Doggy/flux2klein-9b-edit-1797002383057.jpg`
 - `Images/Doggy/flux2klein-9b-nsfw-edit-1796995572256.jpg`
 - `Images/Doggy/flux2klein-9b-nsfw-edit-1796995713495.jpg`
@@ -42,7 +42,7 @@ All paths below were checked on the `main` branch. Direct raw links use:
 - `Images/Doggy/photo5d.jpg`
 - `Images/Doggy/photo6d.jpg`
 
-### `Images/Normal/` (12 images)
+### `Images/Normal/` (11 images)
 - `Images/Normal/flux2klein-9b-edit-1797002312930.jpg`
 - `Images/Normal/flux2klein-9b-edit-1797002435851.jpg`
 - `Images/Normal/flux2klein-9b-edit-1797084277201.jpg`
@@ -55,7 +55,7 @@ All paths below were checked on the `main` branch. Direct raw links use:
 - `Images/Normal/photo5.jpg`
 - `Images/Normal/photo6.jpg`
 
-The counts in the headings are directory labels; use the explicit filenames as the authoritative inventory. Small placeholder files named `T.t` in these folders are not image assets and must not be shared.
+The counts in the headings are directory labels; use the explicit filenames as the authoritative inventory. Small placeholder files named `T.t` in these folders and at `Images/T.t` are not image assets and must not be shared.
 
 ## Legacy and compatibility photo assets
 
