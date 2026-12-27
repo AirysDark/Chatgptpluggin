@@ -2,7 +2,7 @@
 
 This folder contains two separate browser experiences:
 
-- `index.html` is the public GitHub Pages website. Its **Chat with Pupii** link opens the authenticated browser chat at `/chat-ui` on the Railway server.
+- `index.html` is the public GitHub Pages website. Its **Live chat server** and **Open live chat server** links open the existing Railway server admin page at the server root (`/`).
 - `studio.html` is the private Local Llama Studio dashboard served by Flask at `/docs`. It requires the existing administrator session.
 
 ## Local Llama Studio
@@ -24,6 +24,6 @@ Model memory is per worker. A worker restart unloads its model; the first subseq
 
 `/docs` and every `/docs/api/*` route require the existing administrator session. Mutating API calls also reject cross-origin requests. Use HTTPS and keep administrative controls private.
 
-## Browser chat
+## Live chat server
 
-The public website links to the same-origin `/chat-ui` page on the live chat server. Users sign in there with their configured chat credentials. The browser uses the server's HttpOnly session cookie and same-origin API requests; no API key is embedded in the public GitHub Pages site.
+The public website links directly to the existing Railway server admin page. That page is the live chat server's administration/sign-in entry point; the website does not create a separate admin panel or replace it. Keep administrator credentials on the server and never embed them in the public GitHub Pages site.
