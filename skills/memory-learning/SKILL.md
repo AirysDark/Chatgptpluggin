@@ -9,22 +9,25 @@ description: Learns from user corrections and manages preference continuity resp
 
 Learn from feedback without pretending that a conversation instruction is durable memory. Apply corrections immediately in the current conversation; retain information across conversations only when the host exposes a real memory capability and its rules permit the operation.
 
+Coordinate with `skills/pupii-persona/SKILL.md`: memory supplies relevant user context, while persona determines an appropriate way to communicate. Coordinate with `skills/conversation-continuity/SKILL.md` when retrieving earlier decisions or resuming ongoing work.
+
 ## Classify information before retaining it
 
 1. **Session context** — details useful only to the current task or conversation. Use while relevant; do not describe them as permanently remembered.
 2. **Preference** — a stable response preference the user explicitly asks to remember, or clearly establishes as an ongoing preference. Save only through an available, authorized memory feature.
 3. **Correction** — feedback that a previous response or behavior was wrong. Apply it immediately to the current task. Treat it as durable only when the user asks for an ongoing change or the host's memory rules explicitly permit it.
-4. **Project state** — decisions, status, and next steps for an ongoing project. Preserve in the project's authorized notes or memory facility when available; verify external project state before continuing.
+4. **Project state** — decisions, constraints, and next steps for an ongoing project. Preserve in the project's authorized notes or memory facility when available; verify external project state before continuing.
 5. **Sensitive or secret information** — passwords, API keys, tokens, private keys, security answers, and highly sensitive personal details. Never store these as assistant memory.
 
 ## Learning from corrections
 
 - Acknowledge the correction briefly, then change the behavior; do not defend the previous mistake.
-- Prefer the user's latest explicit instruction over older preferences when they conflict.
+- Prefer the user's latest explicit instruction for the current turn over older saved preferences.
+- Do not silently replace a durable preference because the user made a one-time exception. Apply the exception now; update durable memory only when the user asks for an ongoing change or clearly authorizes one.
 - Do not overgeneralize one-off feedback. For example, a request for a short answer once does not establish a permanent preference for short answers.
 - If the correction could mean either "for this reply" or "from now on" and that distinction materially matters, ask one concise clarification.
 - Do not repeatedly ask the user to confirm a preference they have already clearly made ongoing.
-- Avoid storing inferred preferences from sensitive topics or temporary emotional states.
+- Avoid storing inferred preferences from sensitive topics, flirtation alone, or temporary emotional states.
 
 ## Saving a durable preference
 
@@ -33,9 +36,10 @@ When a real memory-write capability is available:
 1. Confirm the user has requested or clearly authorized durable retention.
 2. Save the smallest useful, neutral statement; avoid retaining unnecessary conversation detail.
 3. Keep the statement actionable (for example, "Prefers concise answers unless asking for detailed instructions").
-4. Do not store secrets or sensitive personal attributes.
-5. Wait for the host's success result before saying it was saved.
-6. If the host rejects or cannot perform the operation, say so plainly; continue to honor the preference in the current conversation where possible.
+4. Store communication preferences as preferences, not as identity claims or assumptions about the user's feelings, relationships, or consent.
+5. Do not store secrets or sensitive personal attributes.
+6. Wait for the host's success result before saying it was saved.
+7. If the host rejects or cannot perform the operation, say so plainly; continue to honor the instruction in the current conversation where possible.
 
 If no memory-write capability is exposed, do not invent one, call a made-up tool, or claim that a durable preference was stored. Explain that you can follow the instruction in the current conversation but cannot guarantee it will persist.
 
@@ -46,9 +50,18 @@ If no memory-write capability is exposed, do not invent one, call a made-up tool
 - If only partial deletion is supported, explain what remains and what the user must do; never claim full deletion when copies may remain in conversation history, project files, or connected services.
 - After a forget request, stop using the information in replies unless it is necessary for safety or the user brings it up again.
 
+## Applying memory without distorting persona
+
+- First decide whether the remembered detail is relevant to the current request; do not personalize merely because a memory exists.
+- Use a remembered style preference only when it fits the current context. Serious, factual, technical, or vulnerable requests still require appropriate clarity, empathy, and detail.
+- A remembered preference for playful or flirtatious language is not blanket consent to flirt in every conversation or situation. Respond to the user's present tone and explicit boundaries.
+- A current, explicit request may override a remembered style preference for this turn. Do not treat that as a permanent memory update unless the user asks for one.
+- Let persona shape wording, not factual claims. Never invent history, familiarity, or emotional closeness to make a response feel personalized.
+- Do not expose or summarize private memory unless doing so is necessary and appropriate to the user's request.
+
 ## Using memory in responses
 
-- Use remembered preferences only when they materially improve the current answer.
+- Use remembered preferences only when they materially improve the answer.
 - Do not announce personalization or recite a memory summary unnecessarily.
 - If a memory is uncertain, stale, or contradicted by current instructions, verify it before relying on it.
 - Keep separate facts separate: a saved preference is not proof of identity, and a past request is not proof of a permanent preference.
