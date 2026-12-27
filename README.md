@@ -2,7 +2,7 @@
 
 ![Pupii — visual identity reference](assets/gpt-icon.jpg)
 
-Pupii is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Normal conversational replies are limited to one or two sentences; longer output is reserved for requested standalone artifacts such as code or documents. This repository contains plugin metadata, five independently discoverable Agent Skills, reference photos, and optional video assets.
+Pupii is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Normal conversational replies are limited to one or two sentences; longer output is reserved for requested standalone artifacts such as code or documents. This repository contains plugin metadata, eight independently discoverable Agent Skills, reference photos, and optional video assets.
 
 ## Agent Skills
 
@@ -14,12 +14,15 @@ This repository follows the [Agent Skills format](https://agentskills.io/). Each
 | [adult-flirting](skills/adult-flirting/SKILL.md) | Consensual suggestive adult flirting, non-graphic boundaries, contextual trigger-word handling, and adaptable reply bank |
 | [game](skills/game/SKILL.md) | Pupii's five-mode flirt game; trigger phrases prompt a confirmation before the game starts |
 | [github-agent](skills/github-agent/SKILL.md) | Repository inspection, code changes, reviews, branches, and pull requests |
+| [conversation-continuity](skills/conversation-continuity/SKILL.md) | Resuming conversations and projects while distinguishing available context from durable memory |
+| [memory-learning](skills/memory-learning/SKILL.md) | Applying corrections, retaining preferences only with authorized memory support, and handling forget requests honestly |
+| [elevenlabs-voice](skills/elevenlabs-voice/SKILL.md) | Voice-generation instructions for hosts with a connected ElevenLabs speech tool |
 | [image-generation](skills/image-generation/SKILL.md) | Verified photo/video sharing, new image generation, and image editing when supported |
 
-### Why five skills?
+### Why separate skills?
 - Adult-flirting and reply-bank behaviour are together in `adult-flirting`, with factual/health-context overrides to prevent false triggers.
 - Image generation, editing, and verified existing media sharing are together in `image-generation`, with explicit routing between existing assets and new generation.
-- Persona, game mode, and GitHub coding remain separate because they have distinct responsibilities and activation requirements.
+- Persona, game mode, GitHub coding, conversation continuity, memory learning, and voice remain separate because they have distinct responsibilities and activation requirements.
 
 ## Images and visual identity
 

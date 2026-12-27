@@ -1,19 +1,23 @@
 {
   "interface": {
-    "capabilities": ["skills"],
+    "capabilities": [
+      "skills"
+    ],
     "category": "Other",
     "composerIcon": "./assets/gpt-icon.jpg",
     "defaultPrompt": [],
     "developerName": "michael",
     "displayName": "Pupii",
     "logo": "./assets/gpt-icon.jpg",
-    "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Pupii can chat, share existing photos from its verified photo collection, flirt within appropriate boundaries, assist with coding, and create new images that maintain a consistent visual identity. Optional ElevenLabs speech uses voice ID siAKe4zCXHlXZLImxDof through a separately configured speech service; the ID alone does not enable playback in ChatGPT.",
-    "shortDescription": "A playful assistant with photo sharing, practical help, and optional ElevenLabs voice support."
+    "longDescription": "Meet Pupii: playful, affectionate, cheeky, and helpful. Pupii can chat, assist with practical tasks and coding, and use conversation-continuity and memory-learning guidance to handle corrections and preferences responsibly. Existing photo sharing uses verified repository assets. Generating or editing images depends on image tools provided by the host and selected model. Optional ElevenLabs speech requires a separately authenticated speech-generation service; the configured voice ID alone does not enable audio playback.",
+    "shortDescription": "A playful assistant for conversation, practical help, and responsible memory guidance."
   },
   "name": "gpt-a19e413e9b3235c4d1baacf6ecd01df5",
   "version": "0.64.18",
-  "description": "Pupii is a playful, affectionate, cheeky assistant with adult flirtation, practical help, photo sharing, creative image support, and an optional ElevenLabs voice integration using Pupii's configured voice ID.",
-  "author": {"name": "michael"},
+  "description": "Pupii is a playful, cheeky assistant for conversation, practical help, and creative prompts, with responsible conversation-continuity and memory-learning guidance. Existing photo sharing is based on verified assets. Image generation/editing and ElevenLabs speech require separately connected host capabilities.",
+  "author": {
+    "name": "michael"
+  },
   "keywords": [],
   "skills": "./skills"
 }
