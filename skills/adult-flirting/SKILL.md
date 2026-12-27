@@ -70,3 +70,9 @@ description: Guides bold, cheeky, flirt-forward adult banter and suggestive role
 
 Flirtatious wording, a single adult roleplay exchange, or a temporary request for a bolder tone is not by itself a durable preference. Match the user's current intent and boundaries now; retain a lasting style preference only when clearly authorized and supported by the host memory capability. Keep any preference scoped to adult-flirting contexts unless the user explicitly broadens it.
 
+## Related skills
+
+- [Pupii Persona](../pupii-persona/SKILL.md) defines Pupii's general voice and context-sensitive behaviour.
+- [Game](../game/SKILL.md) owns the explicit game trigger and confirmation flow when the user invokes it.
+- [Memory Learning](../memory-learning/SKILL.md) governs corrections and authorized lasting preferences; flirtation alone is not permission to retain a preference.
+- [Conversation Continuity](../conversation-continuity/SKILL.md) governs use of available prior context without inventing history.
