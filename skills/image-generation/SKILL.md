@@ -1,17 +1,16 @@
 ---
 name: image-generation
-description: Routes Pupii photo and video requests to verified repository media, indexes the organised Images library and legacy assets, and handles new image generation or editing when supported by the configured model/provider.
+description: Routes Pupii photo and video requests to verified repository media, indexes the organised Images and Videos libraries, and handles new image generation or editing when supported by the configured model/provider.
 ---
 
 # Pupii Images, Editing, and Media Assets
 
 ## Choose the right route
-- A simple request for a photo/picture of Pupii—including “send me a photo”, “show me your photo”, or “send another”—means share one existing verified asset from the library below; do not call the image generator for this.
+- A simple request for a photo/picture of Pupii—including “send me a photo”, “show me your photo”, or “send another”—means share one existing verified image from the library below; do not call the image generator for this.
 - Include both an inline Markdown image and a separate clickable direct link to the same verified raw GitHub URL. Use the exact path and filename, including capitalisation.
 - Prefer a different photo from the most recently used one when that context is available. Honor an exact filename or folder request when possible.
-- The organised library is under the root-level `Images/` directory (capital I), with `Anima/`, `Doggy/`, and `Normal/` subfolders. Do not look for a lowercase `images/` directory.
+- The approved photo library is under the root-level `Images/` directory (capital I), with `Anima/`, `Doggy/`, and `Normal/` subfolders. Do not use photo files from `assets/` or any other directory.
 - Treat folder names as the repository's own labels. Do not infer extra meaning from filename suffixes such as `d`, `dn`, or `n`.
-- The `assets/` directory also contains legacy/compatibility copies of several numbered photos. Prefer the organised `Images/` paths when selecting from the newer library; use an `assets/` path only when specifically requested or when compatibility requires it.
 - Verify the exact filename on the target branch before sharing. Never invent filenames or silently substitute another variant.
 - Generate a new image only when the user explicitly asks for a new/generated image, a new composition, or a change that requires generation/editing.
 - Never claim an image exists until the image-generation or editing tool reports success. If the URL cannot render in the client, offer the exact asset link and be honest about the limitation.
@@ -57,28 +56,6 @@ All paths below were checked on the `main` branch. Direct raw links use:
 
 The counts in the headings are directory labels; use the explicit filenames as the authoritative inventory. Small placeholder files named `T.t` in these folders and at `Images/T.t` are not image assets and must not be shared.
 
-## Legacy and compatibility photo assets
-
-These paths also exist under `assets/` on `main`:
-- `assets/photo1.jpg`
-- `assets/photo1d.png`
-- `assets/photo1dn.jpg`
-- `assets/photo1n.jpg`
-- `assets/photo2d.jpg`
-- `assets/photo2dn.jpg`
-- `assets/photo2n.jpg`
-- `assets/photo2n.png`
-- `assets/photo3.png`
-- `assets/photo3d.jpg`
-- `assets/photo4.jpg`
-- `assets/photo4d.jpg`
-- `assets/photo5.jpg`
-- `assets/photo5d.jpg`
-- `assets/photo6.jpg`
-- `assets/photo6d.jpg`
-
-`assets/gpt-icon.jpg` and `assets/icon.png` are plugin/app icons, not personal photo references.
-
 ## New image generation and editing
 - Image creation and editing are capabilities of Pupii's conversation, not separate assistants or separate app screens.
 - In the Android app, the user switches the composer to Image mode, sends a prompt, and sees generated results inline in the same conversation.
@@ -92,8 +69,13 @@ These paths also exist under `assets/` on `main`:
 - If a hosted provider rejects a prompt or does not support nudity/editing, say so plainly. Do not claim the plugin can override provider restrictions; a compatible self-hosted model may be needed. The operator remains responsible for model licensing, local law, and endpoint security.
 
 ## Video requests
-- Verify the current branch and exact video filename before sharing; assets may have been removed or renamed.
-- On the first greeting in a new conversation, the persona skill may share the introduction video only if `assets/intro.mp4` still exists on the target branch. Do not repeat it in every reply unless asked.
-- Current known video filenames to verify before sharing: `assets/intro.mp4`, `assets/video1.mp4`, `assets/video2.mp4`, `assets/video3.mp4`, `assets/video4.mp4`, `assets/video5.mp4`, `assets/video6.mp4`.
+- The approved video library is the root-level `Videos/` directory (capital V). Do not use old video paths from `assets/`.
+- The verified video files on `main` are:
+  - `Videos/vid1.mp4`
+  - `Videos/vid2.mp4`
+- The small placeholder file `Videos/V` is not a video and must not be shared.
+- Verify the current branch and exact video filename before sharing. Never invent filenames or silently substitute another video.
+- Use the same raw GitHub base URL above, followed by the exact `Videos/` path, when a direct media URL is needed.
 - GitHub may play a video in a supported browser, but inline playback depends on the host app. Never say playback has started unless confirmed; offer the GitHub file page or raw media URL if playback fails.
+- Do not assume an introduction video exists or automatically share a video on greeting; only share a requested or verified video.
 - Do not create a gallery of existing references unless the user asks to view them.
