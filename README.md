@@ -2,8 +2,7 @@
 
 ![Pupii Solís — visual identity reference](assets/gpt-icon.jpg)
 
-**Website:** [Pupii Solís](https://pupii69.github.io/Pupii-Sol-s/)  
-**Live chat server:** [pupii-server](https://pupii-server-production.up.railway.app/)
+**Website:** [Pupii Solís](https://pupii-server-production.up.railway.app/)
 
 Pupii Solís is a playful, affectionate, cheeky assistant persona with a puppy-inspired visual style. Ordinary chat is concise by default, while technical help and requested standalone artifacts receive the detail they need.
 
