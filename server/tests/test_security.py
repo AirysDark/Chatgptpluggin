@@ -22,8 +22,6 @@ class Base(unittest.TestCase):
         env = patch.dict(os.environ, {
             "PUPII_ADMIN_PASSWORD": support.SETUP_PASSWORD,
             "PUPII_API_KEYS": "alice:%s,bob:%s" % (support.API_KEY, support.BOB_KEY),
-            "PUPII_LOGIN_EMAIL": "test@example.com",
-            "PUPII_LOGIN_PASSWORD": "test-password",
         })
         env.start()
         self.addCleanup(env.stop)
@@ -64,9 +62,10 @@ class ApiAuthTests(Base):
         os.environ["PUPII_API_KEYS"] = "a:%s,b:%s" % (support.API_KEY, support.API_KEY)
         self.assertEqual(self.chat(ALICE).status_code, 401)
 
-    def test_weak_session_password_disables_login(self):
-        os.environ["PUPII_LOGIN_PASSWORD"] = "short"
-        response = self.client.post("/api/auth/login", json={"email": "test@example.com", "password": "short"})
+    def test_incomplete_admin_setup_disables_chat_login(self):
+        support.reset_state(claimed=False)
+        os.environ["PUPII_ADMIN_PASSWORD"] = "short"
+        response = self.client.post("/api/auth/login", json={"username": "admin", "password": "short"})
         self.assertEqual(response.status_code, 503)
 
 
@@ -146,7 +145,7 @@ class AdminBootstrapTests(Base):
 
     def test_chat_and_api_login_closed_until_password_changed(self):
         self.assertEqual(self.chat(ALICE).status_code, 503)
-        login = self.client.post("/api/auth/login", json={"email": "test@example.com", "password": "test-password"})
+        login = self.client.post("/api/auth/login", json={"username": "admin", "password": support.NEW_PASSWORD})
         self.assertEqual(login.status_code, 503)
 
     def test_forced_change_rejects_reuse_and_weak_passwords(self):
