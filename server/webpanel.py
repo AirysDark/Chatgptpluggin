@@ -16,7 +16,7 @@ DB_PATH = Path(os.environ.get("PUPII_DB_PATH", str(DATA_DIR / "pupii.sqlite3")))
 ERROR_LOG_PATH = Path(os.environ.get("PUPII_ERROR_LOG", str(DATA_DIR / "pupii-errors.log"))).expanduser()
 COOKIE = "PUPII_admin"
 MODULES = {
-    "local": {"label":"Local GGUF model (server/module)", "base_url":"", "model":"", "hint":"Loads a GGUF model file from this PythonAnywhere app’s server/module folder. Requires llama-cpp-python installed in this app’s virtualenv and enough RAM/CPU."},
+    "local": {"label":"Local GGUF model (configured model folder)", "base_url":"", "model":"", "hint":"Loads a GGUF model file from the configured model folder (on Railway, normally /data/module). Requires llama-cpp-python and enough RAM/CPU."},
     "ai_server": {"label":"AI-Server (uses its saved model settings)", "base_url":"https://ai-server.ddns.net", "model":"", "hint":"Forwards chat to your existing AI-Server. Its saved provider, local model, personality, memory and conversation settings are used; this PythonAnywhere app does not load GGUF files."},
     "huggingface": {"label":"Hugging Face Inference API", "base_url":"https://router.huggingface.co/v1", "model":"Qwen/Qwen2.5-0.5B-Instruct", "hint":"Uses Hugging Face Inference Providers through the OpenAI-compatible chat completions API. Requires a Hugging Face access token with permission to call Inference Providers."},
     "openai": {"label":"OpenAI API", "base_url":"https://api.openai.com/v1", "model":"gpt-5.4-nano", "hint":"Hosted OpenAI-compatible API; requires an API key."},
@@ -433,9 +433,9 @@ def register_admin_panel(app):
         selected_model = settings.get("model", "") if settings.get("module") == "local" else ""
         model_error = str(_LOCAL_MODEL_CACHE.get("last_error") or "")
         if settings.get("module") == "local" and selected_model and selected_model not in list_local_models():
-            model_error = "Selected GGUF file is missing from server/module."
+            model_error = f"Selected GGUF file is missing from {MODULE_DIR}."
         elif settings.get("module") == "local" and not selected_model:
-            model_error = "No GGUF model is selected."
+            model_error = f"No GGUF model is selected. Add a .gguf file to {MODULE_DIR}, then refresh the model list."
         return jsonify({
             "ok": True,
             "runtime_available": runtime_available,
@@ -463,7 +463,7 @@ def register_admin_panel(app):
         body = _json_body()
         model = str(body.get("model", "")).strip()
         if model not in list_local_models():
-            return jsonify({"ok": False, "error": "Choose an existing GGUF file from server/module."}), 400
+            return jsonify({"ok": False, "error": "Choose an existing GGUF file from the configured model folder."}), 400
         _save({"module": "local", "base_url": "", "model": model})
         return jsonify({"ok": True, "selected_model": model})
 
