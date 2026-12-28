@@ -66,6 +66,25 @@ def _check(password, encoded):
     except (ValueError, TypeError):
         return False
 
+def authenticate_admin(username, password):
+    """Authenticate chat sign-in against the same persisted administrator account."""
+    username = str(username or "").strip()
+    password = str(password or "")
+    if not username or not password:
+        return None
+    _sync_bootstrap_admin()
+    db = _connect()
+    try:
+        row = db.execute(
+            "SELECT username, password_hash FROM admin_users WHERE lower(username)=lower(?)",
+            (username,),
+        ).fetchone()
+    finally:
+        db.close()
+    if row is None or not _check(password, row["password_hash"]):
+        return None
+    return row["username"]
+
 def _bootstrap_credentials():
     """Return (username, password) for first sign-in, password None if unset or weak."""
     username = os.environ.get("PUPII_ADMIN_USERNAME", "").strip() or "admin"
