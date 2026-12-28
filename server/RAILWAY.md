@@ -48,6 +48,25 @@ Set these service variables first:
 
 Then generate the domain, sign in at `/admin`, and change the password. Chat stays closed until you do.
 
+## Chat sign-in
+
+`/chat-ui` signs in one account, read from the service's own environment:
+
+| Variable | Value |
+|---|---|
+| `PUPII_LOGIN_EMAIL` | The email you sign in with |
+| `PUPII_LOGIN_PASSWORD` | At least 12 characters, with at least 5 different ones; not a common password or the email itself |
+
+Add both in Railway under **pupii-server → Variables**, then deploy the staged change. Saving them only as agent or preview variables does not give them to the service. Never commit the values.
+
+| `POST /api/auth/login` returns | What to do |
+|---|---|
+| 503 "Server login is not configured" | A variable is missing on the service, or the change is not deployed |
+| 503 "Server login is disabled" | Choose a stronger `PUPII_LOGIN_PASSWORD` |
+| 503 "Server setup is incomplete" | Sign in at `/admin` and change the setup password |
+| 401 | The email or password does not match the variables |
+| 429 | Too many attempts; wait for the time in `Retry-After` |
+
 ## 5. Configure chat inference
 
 Choose a provider and model in the admin panel, then test `POST /chat` with an API key. The default provider is **AI-Server** (`https://ai-server.ddns.net`), so choose another one if messages should not go there. See [AUTHENTICATION.md](AUTHENTICATION.md) for client authentication, limits and lockouts.
