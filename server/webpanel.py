@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib, hmac, json, os, secrets, sqlite3, time, io, zipfile
 from pathlib import Path
+from werkzeug.utils import secure_filename
 from urllib.parse import urlsplit
 from functools import wraps
 from flask import request, jsonify, redirect, render_template_string, make_response, session, url_for, send_from_directory
@@ -161,6 +162,9 @@ def _page(message="", error=False):
     return render_template_string(HTML, logged=logged, must_change=bool(user["must_change"]) if user else False, username=user["username"] if user else "", settings=settings, modules=MODULES, local_models=list_local_models(), module_dir=str(MODULE_DIR), message=message, error=error, env_secrets=on_railway(), setup_missing=not admin_setup_complete() and _bootstrap_credentials()[1] is None)
 
 def register_admin_panel(app):
+    # GGUF files are large; keep the upload limit configurable for Railway volumes.
+    max_gguf_upload = int(os.environ.get("PUPII_MAX_GGUF_UPLOAD_BYTES", str(8 * 1024 * 1024 * 1024)))
+    app.config["MAX_CONTENT_LENGTH"] = max(app.config.get("MAX_CONTENT_LENGTH") or 0, max_gguf_upload)
     @app.get("/admin")
     def admin_home():
         return _page()
@@ -452,6 +456,46 @@ def register_admin_panel(app):
             "plugin_instructions": settings["plugin_instructions"],
             "plugin_instruction_chars": len(settings["plugin_instructions"]),
         })
+
+    @app.post("/docs/api/upload")
+    def local_docs_upload():
+        user, error = _docs_admin()
+        if error:
+            return error
+        if not _docs_origin_ok():
+            return jsonify({"ok": False, "error": "Cross-origin request rejected."}), 403
+        uploaded = request.files.get("model")
+        if uploaded is None or not uploaded.filename:
+            return jsonify({"ok": False, "error": "Choose a GGUF model file to upload."}), 400
+        filename = secure_filename(Path(uploaded.filename).name)
+        if not filename or Path(filename).suffix.lower() != ".gguf":
+            return jsonify({"ok": False, "error": "Only .gguf model files are accepted."}), 400
+        MODULE_DIR.mkdir(parents=True, exist_ok=True)
+        destination = MODULE_DIR / filename
+        if destination.exists():
+            return jsonify({"ok": False, "error": "A file with that name already exists. Rename the upload or remove the old file first."}), 409
+        temporary = MODULE_DIR / (".upload-" + secrets.token_hex(12) + ".tmp")
+        try:
+            uploaded.save(str(temporary))
+            size = temporary.stat().st_size
+            limit = int(os.environ.get("PUPII_MAX_GGUF_UPLOAD_BYTES", str(8 * 1024 * 1024 * 1024)))
+            if size < 4 or size > limit:
+                return jsonify({"ok": False, "error": f"Upload must be between 4 bytes and {limit} bytes."}), 413
+            with temporary.open("rb") as model_file:
+                if model_file.read(4) != b"GGUF":
+                    return jsonify({"ok": False, "error": "The uploaded file does not have a valid GGUF file header."}), 400
+            # Hard-link creation is atomic and will not overwrite an existing model.
+            os.link(str(temporary), str(destination))
+            _save({"module": "local", "base_url": "", "model": filename})
+            return jsonify({"ok": True, "selected_model": filename, "size_bytes": size})
+        except OSError as exc:
+            app.logger.exception("Could not save uploaded GGUF model.")
+            return jsonify({"ok": False, "error": f"Could not store model in {MODULE_DIR}: {str(exc)[:240]}"}), 500
+        finally:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                app.logger.exception("Could not remove temporary GGUF upload.")
 
     @app.post("/docs/api/configure")
     def local_docs_configure():
