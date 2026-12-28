@@ -59,6 +59,14 @@ Then generate the domain, sign in at `/admin`, and change the password. Chat sta
 
 Add both in Railway under **pupii-server → Variables**, then deploy the staged change. Saving them only as agent or preview variables does not give them to the service. Never commit the values.
 
+Railway passes service variables to the running app as environment variables, so `railway.json` needs no entry for them.
+
+After deploying:
+
+1. Confirm the new deployment succeeded. If its build fails, the previous deployment keeps running with the previous values.
+2. In that deployment's logs, find the line starting `Chat sign-in check:`. It says `accepted`, `not configured` or `disabled`, and never prints either value. A missing or weak value does not stop the server from starting.
+3. Sign in at `/chat-ui`.
+
 | `POST /api/auth/login` returns | What to do |
 |---|---|
 | 503 "Server login is not configured" | A variable is missing on the service, or the change is not deployed |
