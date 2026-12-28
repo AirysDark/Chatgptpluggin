@@ -757,7 +757,7 @@ def _ai_server_reply(messages, conversation_id=""):
 
 
 def _provider_reply(messages, conversation_id=""):
-    """Use AI-Server for local inference; its saved settings choose the actual model/provider."""
+    """Dispatch to the configured provider; local is the default and AI-Server forwarding is disabled."""
     from webpanel import get_provider_settings
     settings = get_provider_settings()
     if settings["module"] == "local":
