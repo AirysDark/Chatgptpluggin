@@ -269,49 +269,40 @@ def _server_error(_error):
 def health():
     return jsonify({"ok": True, "service": "pupii-server"})
 
-def _login_config():
-    """Return (email, password, problem) from the process environment; problem never holds a value."""
-    email = os.environ.get("PUPII_LOGIN_EMAIL", "").strip()
-    password = os.environ.get("PUPII_LOGIN_PASSWORD", "")
-    if not email or not password:
-        return email, password, "Server login is not configured. Set PUPII_LOGIN_EMAIL and PUPII_LOGIN_PASSWORD."
-    if not is_strong_password(password, email):
-        return email, password, "Server login is disabled: PUPII_LOGIN_PASSWORD must be a strong password of at least 12 characters."
-    return email, password, None
-
 def _log_login_config():
-    """Say in the deploy logs whether chat sign-in can work, without logging either value."""
-    problem = _login_config()[2]
-    if problem:
-        app.logger.warning("Chat sign-in check: %s", problem)
+    """Report whether the shared administrator login is ready, without logging credentials."""
+    from webpanel import admin_setup_complete
+    if admin_setup_complete():
+        app.logger.info("Chat sign-in check: shared administrator authentication is ready.")
     else:
-        app.logger.info("Chat sign-in check: PUPII_LOGIN_EMAIL and PUPII_LOGIN_PASSWORD accepted.")
+        app.logger.warning("Chat sign-in check: complete the administrator first-login password setup.")
+
 
 _log_login_config()
 
+
 @app.post("/api/auth/login")
 def login():
-    expected_email, expected_password, problem = _login_config()
-    if problem:
-        return _json_error(problem, 503)
-    from webpanel import admin_setup_complete
+    from webpanel import admin_setup_complete, authenticate_admin
     if not admin_setup_complete():
-        return _json_error("Server setup is incomplete. The administrator must set a password first.", 503)
+        return _json_error("Server setup is incomplete. The administrator must finish first-login password setup.", 503)
     wait = login_retry_after("api")
     if wait:
         return _too_many("Too many sign-in attempts. Try again later.", wait)
     body = _json_body()
-    email, password = str(body.get("email", "")).strip(), str(body.get("password", ""))
-    if not hmac.compare_digest(email.casefold().encode(), expected_email.casefold().encode()) or not hmac.compare_digest(password.encode(), expected_password.encode()):
-        return _json_error("Invalid email or password.", 401)
+    username = str(body.get("username", body.get("email", ""))).strip()
+    password = str(body.get("password", ""))
+    authenticated_username = authenticate_admin(username, password)
+    if authenticated_username is None:
+        return _json_error("Invalid username or password.", 401)
     login_succeeded("api")
     token, now = secrets.token_urlsafe(32), int(time.time())
     db = _db()
     db.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
     db.execute("INSERT INTO sessions(token_hash, email, expires_at) VALUES (?, ?, ?)",
-               (_token_hash(token), expected_email, now + SESSION_TTL_SECONDS))
+               (_token_hash(token), authenticated_username, now + SESSION_TTL_SECONDS))
     db.commit()
-    _ensure_pupii_chat(expected_email.casefold())
+    _ensure_pupii_chat(authenticated_username.casefold())
     response = make_response(jsonify({"ok": True, "ais": [{
         "ai_id": "pupii-default", "name": "Pupii", "active": True, "setup_complete": True
     }]}))
