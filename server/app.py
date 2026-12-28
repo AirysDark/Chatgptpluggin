@@ -416,7 +416,7 @@ def open_chat():
         samesite="Lax", path="/")
     return response
 
-_LOCAL_MODEL_CACHE = {"path": None, "mtime": None, "size": None, "instance": None}
+_LOCAL_MODEL_CACHE = {"path": None, "mtime": None, "size": None, "instance": None, "last_error": ""}
 # Cache only the stable system-prompt tokenisation across requests. User messages are
 # intentionally not retained here, keeping the cache small and avoiding retention of
 # user-provided text. Access is protected by _LOCAL_MODEL_LOCK in normal inference.
@@ -559,16 +559,20 @@ def _local_reply_unlocked(messages):
     selected = str(get_provider_settings().get("model", "")).strip()
     module_dir = model_dir(APP_DIR)
     if not selected:
-        raise RuntimeError("No local model selected. Put a GGUF model in server/module and select it in the web panel.")
+        _LOCAL_MODEL_CACHE["last_error"] = "No local model selected. Put a GGUF model in server/module and select it in the web panel."
+        raise RuntimeError(_LOCAL_MODEL_CACHE["last_error"])
     candidate = (module_dir / selected).resolve()
     if candidate.parent != module_dir or not candidate.is_file():
-        raise RuntimeError("The selected local model was not found in server/module. Refresh the module list and select an existing file.")
+        _LOCAL_MODEL_CACHE["last_error"] = "The selected local model was not found in server/module. Refresh the module list and select an existing file."
+        raise RuntimeError(_LOCAL_MODEL_CACHE["last_error"])
     if candidate.suffix.lower() != ".gguf":
-        raise RuntimeError("The selected file is not a GGUF model. Local inference currently requires a .gguf file.")
+        _LOCAL_MODEL_CACHE["last_error"] = "The selected file is not a GGUF model. Local inference currently requires a .gguf file."
+        raise RuntimeError(_LOCAL_MODEL_CACHE["last_error"])
     try:
         from llama_cpp import Llama
     except ImportError as exc:
-        raise RuntimeError("Local model runtime is not installed. Install server/requirements-local.txt in the server virtual environment, then reload the web app.") from exc
+        _LOCAL_MODEL_CACHE["last_error"] = "Local model runtime is not installed. Install server/requirements-local.txt in the server virtual environment, then reload the web app."
+        raise RuntimeError(_LOCAL_MODEL_CACHE["last_error"]) from exc
     stat = candidate.stat()
     cache = _LOCAL_MODEL_CACHE
     if (cache["path"], cache["mtime"], cache["size"]) != (str(candidate), stat.st_mtime, stat.st_size):
@@ -592,8 +596,9 @@ def _local_reply_unlocked(messages):
         except Exception as exc:
             app.logger.exception("Local model load failed for %s (%s: %s)", candidate.name, type(exc).__name__, exc)
             detail = f"{type(exc).__name__}: {str(exc).strip()[:300]}"
-            raise RuntimeError("Could not load the selected GGUF model: " + detail) from exc
-        cache.update(path=str(candidate), mtime=stat.st_mtime, size=stat.st_size, instance=instance)
+            _LOCAL_MODEL_CACHE["last_error"] = "Could not load the selected GGUF model: " + detail
+            raise RuntimeError(_LOCAL_MODEL_CACHE["last_error"]) from exc
+        cache.update(path=str(candidate), mtime=stat.st_mtime, size=stat.st_size, instance=instance, last_error="")
         app.logger.info("Local model load completed: file=%s elapsed_seconds=%.2f",
                         candidate.name, time.monotonic() - load_started)
     # Match the compact CPU-hosted inference defaults used by AI-Server.
@@ -758,7 +763,9 @@ def _provider_reply(messages, conversation_id=""):
     if settings["module"] == "local":
         return _local_reply(messages)
     if settings["module"] == "ai_server":
-        return _ai_server_reply(messages, conversation_id)
+        raise RuntimeError("AI-Server routing is disabled. Select and configure a local GGUF model in Pupii Local Llama Studio.")
+    if settings["module"] not in ("local",):
+        raise RuntimeError("No valid AI provider is configured. Select a local GGUF model in Pupii Local Llama Studio.")
     api_key = settings["api_key"].strip()
     if not api_key:
         raise RuntimeError("No provider API key is configured. Select AI-Server to use its saved model settings, or configure a remote provider key.")
