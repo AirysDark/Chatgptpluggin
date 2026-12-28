@@ -5,6 +5,8 @@ from unittest.mock import patch
 
 _TEST_DIR = tempfile.mkdtemp(prefix="pupii-server-test-")
 os.environ["PUPII_DATA_DIR"] = _TEST_DIR
+os.environ["PUPII_LOGIN_EMAIL"] = "test@example.com"
+os.environ["PUPII_LOGIN_PASSWORD"] = "test-password"
 os.environ["OPENAI_API_KEY"] = "test-key"
 
 import support
