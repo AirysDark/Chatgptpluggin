@@ -554,16 +554,16 @@ def _compact_local_messages(messages):
 
 
 def _local_reply_unlocked(messages):
-    """Run a GGUF model stored under server/module using llama-cpp-python."""
+    """Run a GGUF model stored in the configured model folder using llama-cpp-python."""
     from webpanel import get_provider_settings
     selected = str(get_provider_settings().get("model", "")).strip()
     module_dir = model_dir(APP_DIR)
     if not selected:
-        _LOCAL_MODEL_CACHE["last_error"] = "No local model selected. Put a GGUF model in server/module and select it in the web panel."
+        _LOCAL_MODEL_CACHE["last_error"] = "No local model selected. Put a GGUF model in the configured model folder and select it in the web panel."
         raise RuntimeError(_LOCAL_MODEL_CACHE["last_error"])
     candidate = (module_dir / selected).resolve()
     if candidate.parent != module_dir or not candidate.is_file():
-        _LOCAL_MODEL_CACHE["last_error"] = "The selected local model was not found in server/module. Refresh the module list and select an existing file."
+        _LOCAL_MODEL_CACHE["last_error"] = "The selected local model was not found in the configured model folder. Refresh the model list and select an existing file."
         raise RuntimeError(_LOCAL_MODEL_CACHE["last_error"])
     if candidate.suffix.lower() != ".gguf":
         _LOCAL_MODEL_CACHE["last_error"] = "The selected file is not a GGUF model. Local inference currently requires a .gguf file."
