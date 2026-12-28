@@ -115,8 +115,10 @@ def _settings():
     try:
         values = {r["key"]: r["value"] for r in db.execute("SELECT key,value FROM web_settings")}
     finally: db.close()
-    module = values.get("module", "ai_server")
-    default_module = MODULES.get(module, MODULES["ai_server"])
+    module = values.get("module", "local")
+    if module not in MODULES:
+        module = "invalid"
+    default_module = MODULES.get(module, MODULES["local"])
     return {"module":module,"base_url":values.get("base_url",default_module["base_url"]),"model":values.get("model",default_module["model"]),"api_key":_provider_api_key(module,values.get("api_key")),"system_prompt":values.get("system_prompt",os.environ.get("PUPII_SYSTEM_PROMPT","You are Pupii, a playful, affectionate, cheeky, and helpful assistant. Be warm, practical, honest about limitations, and concise by default. Always speak directly to the user in dialogue; never narrate roleplay actions, stage directions, scene-setting, or inner thoughts, even during roleplay.")),"plugin_name":values.get("plugin_name",""),"plugin_instructions":values.get("plugin_instructions","")}
 
 def list_local_models():
@@ -428,13 +430,21 @@ def register_admin_panel(app):
         except (ImportError, ValueError):
             runtime_available = False
         instance = _LOCAL_MODEL_CACHE.get("instance")
+        selected_model = settings.get("model", "") if settings.get("module") == "local" else ""
+        model_error = str(_LOCAL_MODEL_CACHE.get("last_error") or "")
+        if settings.get("module") == "local" and selected_model and selected_model not in list_local_models():
+            model_error = "Selected GGUF file is missing from server/module."
+        elif settings.get("module") == "local" and not selected_model:
+            model_error = "No GGUF model is selected."
         return jsonify({
             "ok": True,
             "runtime_available": runtime_available,
             "hosted_on_railway": on_railway(),
             "module_dir": str(MODULE_DIR),
-            "selected_model": settings["model"] if settings["module"] == "local" else "",
+            "selected_model": selected_model,
             "module": settings["module"],
+            "active_provider": "Local GGUF" if settings.get("module") == "local" else settings.get("module", "invalid"),
+            "model_error": model_error,
             "available_models": list_local_models(),
             "loaded_model": Path(_LOCAL_MODEL_CACHE.get("path") or "").name if instance else "",
             "model_loaded": instance is not None,
