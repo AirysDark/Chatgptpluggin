@@ -86,10 +86,10 @@ class AIServerClientTests(unittest.TestCase):
         self.assertEqual(client.health(), {"status": "ok"})
         self.assertEqual(_Handler.requests[-1]["path"], "/api/health")
 
-    def test_explicit_api_key_is_sent_to_configured_server(self):
-        client = AIServerClient(base_url=self.base_url, api_key="test-api-key")
-        client.health()
-        self.assertEqual(_Handler.requests[-1]["authorization"], "Bearer test-api-key")
+    def test_api_key_is_rejected_for_insecure_http_server(self):
+        with self.assertRaisesRegex(ValueError, "HTTPS"):
+            AIServerClient(base_url=self.base_url, api_key="test-api-key")
+        self.assertEqual(_Handler.requests, [])
 
     def test_login_cookie_is_reused_for_chat_and_conversation_id_is_retained(self):
         client = AIServerClient(base_url=self.base_url)
@@ -106,6 +106,12 @@ class AIServerClientTests(unittest.TestCase):
         self.assertIn("session=test-session", first_chat_request["cookie"])
         self.assertIn("session=test-session", chat_request["cookie"])
         self.assertEqual(chat_request["payload"]["conversation_id"], "conversation-123")
+
+    def test_invalid_base_url_is_rejected(self):
+        for value in ("not-a-url", "ftp://example.test", "https://user:pass@example.test"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    AIServerClient(base_url=value)
 
     def test_invalid_api_path_is_rejected_before_request(self):
         client = AIServerClient(base_url=self.base_url)
