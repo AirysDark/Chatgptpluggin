@@ -96,12 +96,14 @@ class AIServerClientTests(unittest.TestCase):
         result = client.login("user@example.test", "test-password")
         self.assertTrue(result["success"])
         self.assertEqual(client.chat("hello")["conversation_id"], "conversation-123")
+        self.assertEqual(client.chat("follow-up")["conversation_id"], "conversation-123")
 
-        login_request, chat_request = _Handler.requests
+        login_request, first_chat_request, chat_request = _Handler.requests
         self.assertEqual(login_request["payload"], {
             "email": "user@example.test",
             "password": "test-password",
         })
+        self.assertIn("session=test-session", first_chat_request["cookie"])
         self.assertIn("session=test-session", chat_request["cookie"])
         self.assertEqual(chat_request["payload"]["conversation_id"], "conversation-123")
 
