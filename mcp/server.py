@@ -4,6 +4,7 @@ Secrets are read only from environment variables. The /mcp endpoint is protected
 with a bearer token; /health exposes only a minimal liveness response.
 """
 import base64
+import hmac
 import json
 import os
 from typing import Any
@@ -76,7 +77,7 @@ class BearerAuthMiddleware:
         if scope["type"] == "http" and path == "/mcp":
             headers = dict(scope.get("headers", []))
             supplied = headers.get(b"authorization", b"").decode("latin1")
-            if supplied != f"Bearer {self.token}":
+            if not hmac.compare_digest(supplied, f"Bearer {self.token}"):
                 body = json.dumps({"error": "Unauthorized"}).encode()
                 await send({
                     "type": "http.response.start",
