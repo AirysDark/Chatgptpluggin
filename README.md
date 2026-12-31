@@ -135,7 +135,7 @@ The adapter is intended for a Python-capable host, gateway, or MCP tool that you
 
 - [`tests/agent-behavior/persona-memory-cases.md`](tests/agent-behavior/persona-memory-cases.md) contains manual acceptance scenarios. These are not an automated runtime test suite.
 - `.github/workflows/pupii-android.yml` builds the Android debug APK on relevant app changes and pull requests.
-- `.github/workflows/tools.yml` is the consolidated non-Android validation workflow for skill checks, server tests, and Python integration syntax.
+- `.github/workflows/tools.yml` is the consolidated non-Android validation workflow for skill and manifest checks, MCP service tests, and offline AI Server adapter tests.
 - `.github/workflows/skills-validation.yml`, `.github/workflows/pupii-server.yml`, and `.github/workflows/server-tests.yml` remain as focused legacy workflows during the transition; avoid treating their overlapping runs as independent coverage.
 - A successful workflow run is the evidence of a passing CI check. Do not infer a passing build or deployment from the presence of a workflow file.
 
