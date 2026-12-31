@@ -142,7 +142,7 @@ class AdminBootstrapTests(Base):
             support.reset_state()
             os.environ["PUPII_ADMIN_PASSWORD"] = value
             self.assertEqual(self.admin_login(value or "admin").status_code, 401, value)
-        self.assertIn(b"Admin sign-in is disabled", self.client.get("/").data)
+        self.assertIn(b"Admin sign-in is disabled", self.client.get("/admin").data)
 
     def test_chat_and_api_login_closed_until_password_changed(self):
         self.assertEqual(self.chat(ALICE).status_code, 503)
@@ -242,7 +242,7 @@ class SecretExposureTests(Base):
                        "HF_TOKEN": "hf-secret-token", "PUPII_PROVIDER_API_KEY": "provider-secret"}
         with patch.dict(os.environ, secrets_env):
             self.admin_login(support.NEW_PASSWORD)
-            body = b"".join(self.client.get(path).data for path in ("/", "/docs", "/docs/api/status"))
+            body = b"".join(self.client.get(path).data for path in ("/", "/admin", "/chat-ui", "/docs", "/docs/api/status"))
         for value in [*secrets_env.values(), support.API_KEY, support.SETUP_PASSWORD, "test-password"][1:]:
             self.assertNotIn(value.encode(), body)
 

@@ -361,7 +361,7 @@ class PupiiServerTests(unittest.TestCase):
     def test_admin_chat_viewer_requires_login(self):
         response = self.client.get("/admin/chat")
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.headers["Location"], "/")
+        self.assertEqual(response.headers["Location"], "/admin")
 
     def test_admin_error_log_viewer_shows_recent_log(self):
         from pathlib import Path
@@ -386,12 +386,12 @@ class PupiiServerTests(unittest.TestCase):
     def test_admin_error_log_viewer_requires_login(self):
         response = self.client.get("/admin/errors")
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.headers["Location"], "/")
+        self.assertEqual(response.headers["Location"], "/admin")
 
     def test_admin_first_login_forces_password_change(self):
         response = self.client.post("/admin/login", data={"username": "admin", "password": support.SETUP_PASSWORD})
         self.assertEqual(response.status_code, 302)
-        page = self.client.get("/")
+        page = self.client.get("/admin")
         self.assertIn(b"Change your default password", page.data)
         denied = self.client.post("/admin/settings", data={
             "module": "openai", "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini"

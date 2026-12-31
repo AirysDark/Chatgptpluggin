@@ -2,21 +2,22 @@
 from __future__ import annotations
 import hashlib, hmac, json, os, secrets, sqlite3, time, io, zipfile
 from pathlib import Path
+from werkzeug.utils import secure_filename
 from urllib.parse import urlsplit
 from functools import wraps
 from flask import request, jsonify, redirect, render_template_string, make_response, session, url_for, send_from_directory
 from security import (MIN_PASSWORD_CHARS, is_strong_password, login_retry_after,
-                      login_succeeded, on_railway)
+                      login_succeeded, model_dir, on_railway)
 
 APP_DIR = Path(__file__).resolve().parent
-MODULE_DIR = (APP_DIR / 'module').resolve()
+MODULE_DIR = model_dir(APP_DIR)
 LOCAL_MODEL_EXTENSIONS = {'.gguf'}
 DATA_DIR = Path(os.environ.get("PUPII_DATA_DIR", str(APP_DIR / "instance"))).expanduser()
 DB_PATH = Path(os.environ.get("PUPII_DB_PATH", str(DATA_DIR / "pupii.sqlite3"))).expanduser()
 ERROR_LOG_PATH = Path(os.environ.get("PUPII_ERROR_LOG", str(DATA_DIR / "pupii-errors.log"))).expanduser()
 COOKIE = "PUPII_admin"
 MODULES = {
-    "local": {"label":"Local GGUF model (server/module)", "base_url":"", "model":"", "hint":"Loads a GGUF model file from this PythonAnywhere app’s server/module folder. Requires llama-cpp-python installed in this app’s virtualenv and enough RAM/CPU."},
+    "local": {"label":"Local GGUF model (configured model folder)", "base_url":"", "model":"", "hint":"Loads a GGUF model file from the configured model folder (on Railway, normally /data/module). Requires llama-cpp-python and enough RAM/CPU."},
     "ai_server": {"label":"AI-Server (uses its saved model settings)", "base_url":"https://ai-server.ddns.net", "model":"", "hint":"Forwards chat to your existing AI-Server. Its saved provider, local model, personality, memory and conversation settings are used; this PythonAnywhere app does not load GGUF files."},
     "huggingface": {"label":"Hugging Face Inference API", "base_url":"https://router.huggingface.co/v1", "model":"Qwen/Qwen2.5-0.5B-Instruct", "hint":"Uses Hugging Face Inference Providers through the OpenAI-compatible chat completions API. Requires a Hugging Face access token with permission to call Inference Providers."},
     "openai": {"label":"OpenAI API", "base_url":"https://api.openai.com/v1", "model":"gpt-5.4-nano", "hint":"Hosted OpenAI-compatible API; requires an API key."},
@@ -27,11 +28,12 @@ MODULES = {
 
 HTML = r'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pupii Server</title><style>
 :root{color-scheme:dark;--bg:#101019;--panel:#191925;--line:#303044;--text:#f4f1fa;--muted:#aaa5bd;--pink:#f07bbd;--purple:#a58bfa}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#342044 0,transparent 45%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,sans-serif}main{max-width:1000px;margin:auto;padding:28px 18px 60px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}.logo{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--pink),var(--purple));font-size:25px}.muted{color:var(--muted)}h1{font-size:25px;margin:0}h2{font-size:18px;margin:0 0 15px}.card{background:#191925ed;border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 12px 32px #0002}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.field{display:block;margin:12px 0}.field span{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}input,select,textarea{width:100%;padding:12px 13px;border-radius:10px;border:1px solid var(--line);background:#101019;color:var(--text);font:inherit}textarea{min-height:100px;resize:vertical}button,.button{border:0;border-radius:10px;background:linear-gradient(110deg,var(--pink),var(--purple));color:#17111d;padding:11px 15px;font-weight:750;cursor:pointer}button.secondary{background:#29283a;color:var(--text);border:1px solid var(--line)}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.pill{display:inline-block;padding:5px 9px;border-radius:99px;background:#30263a;color:#f3b6dc;font-size:12px}.notice{padding:12px 14px;border-radius:10px;background:#30263a;margin:12px 0}.error{background:#49252f;color:#ffdce4}.success{background:#203b31;color:#c8ffe3}.small{font-size:12px}.hide{display:none}.top-actions{margin-left:auto}form.inline{display:inline}.module-hint{min-height:38px}a{color:#f5a7d2}code{overflow-wrap:anywhere}@media(max-width:560px){main{padding:18px 12px}.card{padding:16px}}
-</style></head><body><main><header class="brand"><div class="logo">♡</div><div><h1>Pupii Server</h1><div class="muted">Private AI control panel</div></div>{% if logged %}<form class="top-actions" method="post" action="/admin/logout"><button class="secondary">Log out</button></form>{% endif %}</header>
+</style></head><body><main><header class="brand"><div class="logo">♡</div><div><h1>Pupii Server</h1><div class="muted">Private AI control panel · <a href="/">Website</a> · <a href="/chat-ui">Live Chat</a></div></div>{% if logged %}<form class="top-actions" method="post" action="/admin/logout"><button class="secondary">Log out</button></form>{% endif %}</header>
 {% if message %}<div class="notice {{ 'error' if error else 'success' }}">{{message}}</div>{% endif %}
 {% if not logged %}<section class="card" style="max-width:440px;margin:7vh auto"><h2>Welcome back</h2><p class="muted">Sign in to manage your Pupii server.</p><form method="post" action="/admin/login"><label class="field"><span>Username</span><input name="username" autocomplete="username" required autofocus></label><label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label><button type="submit" style="width:100%">Continue</button></form><p class="muted small">{% if setup_missing %}Admin sign-in is disabled. Set the PUPII_ADMIN_PASSWORD variable (at least 12 characters) on the server and restart it.{% else %}First login uses the password in the server's PUPII_ADMIN_PASSWORD variable. You must change it before accessing settings.{% endif %}</p></section>
 {% elif must_change %}<section class="card" style="max-width:520px;margin:6vh auto"><span class="pill">FIRST LOGIN SETUP</span><h2 style="margin-top:12px">Change your default password</h2><p class="muted">The setup password is only for first sign-in. Choose a different password (at least 12 characters) to continue. Chat stays disabled until you do.</p><form method="post" action="/admin/change-password"><label class="field"><span>New password</span><input type="password" name="password" minlength="12" autocomplete="new-password" required></label><label class="field"><span>Confirm new password</span><input type="password" name="confirm" minlength="12" autocomplete="new-password" required></label><button>Set password and continue</button></form></section>
 {% else %}<div class="row"><div><span class="pill">ADMINISTRATOR</span><p class="muted">Configure the remote AI inference endpoint and plugin instructions.</p></div><div class="muted small">{{username}}</div></div>
+<section class="card"><div class="row"><div><h2 style="margin:0 0 6px">Local Llama Studio</h2><p class="muted" style="margin:0">Choose, test and unload local GGUF models.</p></div><a class="button" href="/docs">Open Studio</a></div></section>
 <section class="card"><div class="row"><div><h2 style="margin:0 0 6px">Conversation viewer</h2><p class="muted" style="margin:0">Read saved Pupii conversations and their message history.</p></div><a class="button" href="/admin/chat">View chat</a></div></section>
 <section class="card"><div class="row"><div><h2 style="margin:0 0 6px">Error log</h2><p class="muted" style="margin:0">Inspect recent server warnings and tracebacks when something fails.</p></div><a class="button" href="/admin/errors">View error log</a></div></section>
 <section class="card"><h2>AI module</h2><form method="post" action="/admin/settings"><div class="grid"><label class="field"><span>Selected module</span><select name="module" id="module" onchange="moduleChanged()">{% for key,mod in modules.items() %}<option value="{{key}}" {{'selected' if settings.module==key else ''}}>{{mod.label}}</option>{% endfor %}</select></label><label class="field" id="modelField"><span>Model name</span><input name="model" id="model" value="{{settings.model}}"></label></div><label class="field hide" id="localModelField"><span>Local model file (server/module)</span><select id="local_model" name="local_model"><option value="">-- Select a model file --</option>{% for filename in local_models %}<option value="{{filename}}" {{'selected' if settings.model==filename else ''}}>{{filename}}</option>{% endfor %}</select><span class="muted small">Folder: {{module_dir}} · <a href="/admin">Refresh list</a></span></label><p class="muted small module-hint" id="moduleHint"></p><label class="field" id="baseUrlField"><span>API base URL</span><input name="base_url" id="base_url" value="{{settings.base_url}}" placeholder="https://provider.example/v1"></label>{% if env_secrets %}<p class="muted small">Provider keys are read from server environment variables: HF_TOKEN (Hugging Face), OPENAI_API_KEY (OpenAI) or PUPII_PROVIDER_API_KEY (other providers).</p>{% endif %}<label class="field {{'hide' if env_secrets}}" id="apiKeyField" {{'data-env' if env_secrets}}><span>API key (leave blank to keep current)</span><input type="password" name="api_key" autocomplete="new-password" placeholder="{{'Configured — saved securely on this server' if settings.api_key else 'Paste provider key here'}}"></label><label class="field"><span>System instructions / personality</span><textarea name="system_prompt">{{settings.system_prompt}}</textarea></label><button type="submit">Save AI settings</button></form></section>
@@ -114,8 +116,10 @@ def _settings():
     try:
         values = {r["key"]: r["value"] for r in db.execute("SELECT key,value FROM web_settings")}
     finally: db.close()
-    module = values.get("module", "ai_server")
-    default_module = MODULES.get(module, MODULES["ai_server"])
+    module = values.get("module", "local")
+    if module not in MODULES:
+        module = "invalid"
+    default_module = MODULES.get(module, MODULES["local"])
     return {"module":module,"base_url":values.get("base_url",default_module["base_url"]),"model":values.get("model",default_module["model"]),"api_key":_provider_api_key(module,values.get("api_key")),"system_prompt":values.get("system_prompt",os.environ.get("PUPII_SYSTEM_PROMPT","You are Pupii, a playful, affectionate, cheeky, and helpful assistant. Be warm, practical, honest about limitations, and concise by default. Always speak directly to the user in dialogue; never narrate roleplay actions, stage directions, scene-setting, or inner thoughts, even during roleplay.")),"plugin_name":values.get("plugin_name",""),"plugin_instructions":values.get("plugin_instructions","")}
 
 def list_local_models():
@@ -136,6 +140,10 @@ def _save(values):
         db.commit()
     finally: db.close()
 
+def _json_body():
+    body = request.get_json(silent=True)
+    return body if isinstance(body, dict) else {}
+
 def _admin():
     token = request.cookies.get(COOKIE, "")
     if not token: return None
@@ -154,13 +162,12 @@ def _page(message="", error=False):
     return render_template_string(HTML, logged=logged, must_change=bool(user["must_change"]) if user else False, username=user["username"] if user else "", settings=settings, modules=MODULES, local_models=list_local_models(), module_dir=str(MODULE_DIR), message=message, error=error, env_secrets=on_railway(), setup_missing=not admin_setup_complete() and _bootstrap_credentials()[1] is None)
 
 def register_admin_panel(app):
-    def home():
-        user = _admin()
-        if not user: return _page()
-        if user["must_change"]: return _page()
+    # GGUF files are large; keep the upload limit configurable for Railway volumes.
+    max_gguf_upload = int(os.environ.get("PUPII_MAX_GGUF_UPLOAD_BYTES", str(8 * 1024 * 1024 * 1024)))
+    app.config["MAX_CONTENT_LENGTH"] = max(app.config.get("MAX_CONTENT_LENGTH") or 0, max_gguf_upload)
+    @app.get("/admin")
+    def admin_home():
         return _page()
-    # Keep the public Docs landing page at /; the admin panel lives at /admin.
-    app.add_url_rule("/admin", endpoint="admin_home", view_func=home, methods=["GET"])
     @app.post("/admin/login")
     def admin_login():
         username, password = request.form.get("username", "").strip(), request.form.get("password", "")
@@ -221,7 +228,7 @@ def register_admin_panel(app):
         if module == "local":
             model = request.form.get("local_model", "").strip()
             if not model or model not in list_local_models():
-                return _page("Choose a GGUF model file from server/module. Upload the file there and refresh this page if the list is empty.", True), 400
+                return _page("Choose a GGUF model file from the model folder. Copy the file there and refresh this page if the list is empty.", True), 400
             base_url = ""
         elif module == "ai_server":
             if not base_url.startswith(("http://", "https://")):
@@ -427,11 +434,21 @@ def register_admin_panel(app):
         except (ImportError, ValueError):
             runtime_available = False
         instance = _LOCAL_MODEL_CACHE.get("instance")
+        selected_model = settings.get("model", "") if settings.get("module") == "local" else ""
+        model_error = str(_LOCAL_MODEL_CACHE.get("last_error") or "")
+        if settings.get("module") == "local" and selected_model and selected_model not in list_local_models():
+            model_error = f"Selected GGUF file is missing from {MODULE_DIR}."
+        elif settings.get("module") == "local" and not selected_model:
+            model_error = f"No GGUF model is selected. Add a .gguf file to {MODULE_DIR}, then refresh the model list."
         return jsonify({
             "ok": True,
             "runtime_available": runtime_available,
-            "selected_model": settings["model"] if settings["module"] == "local" else "",
+            "hosted_on_railway": on_railway(),
+            "module_dir": str(MODULE_DIR),
+            "selected_model": selected_model,
             "module": settings["module"],
+            "active_provider": "Local GGUF" if settings.get("module") == "local" else settings.get("module", "invalid"),
+            "model_error": model_error,
             "available_models": list_local_models(),
             "loaded_model": Path(_LOCAL_MODEL_CACHE.get("path") or "").name if instance else "",
             "model_loaded": instance is not None,
@@ -440,6 +457,46 @@ def register_admin_panel(app):
             "plugin_instruction_chars": len(settings["plugin_instructions"]),
         })
 
+    @app.post("/docs/api/upload")
+    def local_docs_upload():
+        user, error = _docs_admin()
+        if error:
+            return error
+        if not _docs_origin_ok():
+            return jsonify({"ok": False, "error": "Cross-origin request rejected."}), 403
+        uploaded = request.files.get("model")
+        if uploaded is None or not uploaded.filename:
+            return jsonify({"ok": False, "error": "Choose a GGUF model file to upload."}), 400
+        filename = secure_filename(Path(uploaded.filename).name)
+        if not filename or Path(filename).suffix.lower() != ".gguf":
+            return jsonify({"ok": False, "error": "Only .gguf model files are accepted."}), 400
+        MODULE_DIR.mkdir(parents=True, exist_ok=True)
+        destination = MODULE_DIR / filename
+        if destination.exists():
+            return jsonify({"ok": False, "error": "A file with that name already exists. Rename the upload or remove the old file first."}), 409
+        temporary = MODULE_DIR / (".upload-" + secrets.token_hex(12) + ".tmp")
+        try:
+            uploaded.save(str(temporary))
+            size = temporary.stat().st_size
+            limit = int(os.environ.get("PUPII_MAX_GGUF_UPLOAD_BYTES", str(8 * 1024 * 1024 * 1024)))
+            if size < 4 or size > limit:
+                return jsonify({"ok": False, "error": f"Upload must be between 4 bytes and {limit} bytes."}), 413
+            with temporary.open("rb") as model_file:
+                if model_file.read(4) != b"GGUF":
+                    return jsonify({"ok": False, "error": "The uploaded file does not have a valid GGUF file header."}), 400
+            # Hard-link creation is atomic and will not overwrite an existing model.
+            os.link(str(temporary), str(destination))
+            _save({"module": "local", "base_url": "", "model": filename})
+            return jsonify({"ok": True, "selected_model": filename, "size_bytes": size})
+        except OSError as exc:
+            app.logger.exception("Could not save uploaded GGUF model.")
+            return jsonify({"ok": False, "error": f"Could not store model in {MODULE_DIR}: {str(exc)[:240]}"}), 500
+        finally:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                app.logger.exception("Could not remove temporary GGUF upload.")
+
     @app.post("/docs/api/configure")
     def local_docs_configure():
         user, error = _docs_admin()
@@ -447,10 +504,10 @@ def register_admin_panel(app):
             return error
         if not _docs_origin_ok():
             return jsonify({"ok": False, "error": "Cross-origin request rejected."}), 403
-        body = request.get_json(silent=True) or {}
+        body = _json_body()
         model = str(body.get("model", "")).strip()
         if model not in list_local_models():
-            return jsonify({"ok": False, "error": "Choose an existing GGUF file from server/module."}), 400
+            return jsonify({"ok": False, "error": "Choose an existing GGUF file from the configured model folder."}), 400
         _save({"module": "local", "base_url": "", "model": model})
         return jsonify({"ok": True, "selected_model": model})
 
@@ -461,7 +518,7 @@ def register_admin_panel(app):
             return error
         if not _docs_origin_ok():
             return jsonify({"ok": False, "error": "Cross-origin request rejected."}), 403
-        body = request.get_json(silent=True) or {}
+        body = _json_body()
         name = str(body.get("name", "")).strip()[:120]
         instructions = str(body.get("instructions", "")).strip()
         if len(instructions) > 50000:

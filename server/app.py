@@ -3,9 +3,9 @@ from __future__ import annotations
 import hashlib, hmac, json, os, secrets, sqlite3, time, urllib.error, urllib.request, logging, threading
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from flask import Flask, g, jsonify, make_response, redirect, request, send_from_directory
+from flask import Flask, g, jsonify, make_response, redirect, render_template, request
 from security import (chat_retry_after, is_strong_password, login_retry_after,
-                      login_succeeded, presented_api_key, user_for_api_key)
+                      login_succeeded, model_dir, presented_api_key, user_for_api_key)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 101 * 1024 * 1024  # allow up to 100 MB uploads plus multipart overhead
@@ -38,6 +38,8 @@ _configure_error_logging()
 SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 MAX_MESSAGE_CHARS = 20_000
 MAX_HISTORY_MESSAGES = 24
+MAX_TRANSCRIPT_MESSAGES = 500
+NEW_CHAT_TITLE = "New chat"
 
 DEFAULT_SYSTEM_PROMPT = """You are Pupii, a playful, affectionate, cheeky, boldly flirtatious, and helpful assistant.
 
@@ -145,6 +147,11 @@ def _assign_legacy_chats(connection):
 def _json_error(message, status):
     return jsonify({"ok": False, "error": message}), status
 
+def _json_body():
+    """The request's JSON object, or {} for a missing, malformed or non-object body."""
+    body = request.get_json(silent=True)
+    return body if isinstance(body, dict) else {}
+
 def _token_hash(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -226,64 +233,74 @@ def studio_entry():
 
 @app.get("/")
 def index():
-    """Serve the public Docs landing page as the Railway website home."""
-    return send_from_directory(str(APP_DIR.parent / "docs"), "index.html")
+    """Public homepage."""
+    return render_template("home.html")
 
 
 @app.get("/chat-ui")
 def chat_ui():
     """Serve the same-origin browser chat; credentials and session cookies stay on this server."""
-    page = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#17101f"><title>Chat with Pupii Solís</title>
-<style>
-:root{color-scheme:dark;--bg:#120d19;--panel:#21172b;--line:#49334f;--text:#fff8ff;--muted:#c9b8ce;--pink:#ff9dcc;--violet:#b9a5ff;--red:#ff9eae}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#60345e 0,transparent 48%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}.shell{width:min(760px,100%);height:100dvh;min-height:560px;margin:auto;padding:18px;display:flex;flex-direction:column}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px 16px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:11px;font-weight:800}.logo{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,var(--pink),var(--violet));color:#28172e;font-size:22px}.top a{color:var(--muted);text-decoration:none;font-size:13px}.panel{margin:auto;width:min(100%,440px);padding:25px;border:1px solid var(--line);border-radius:20px;background:#21172bee;box-shadow:0 18px 60px #0005}.panel h1{font-size:24px;margin:0 0 6px}.muted{color:var(--muted)}label{display:block;margin:14px 0 6px;color:var(--muted);font-size:13px}input,textarea{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:#130f1b;color:var(--text);font:inherit}button{border:0;border-radius:12px;padding:12px 17px;background:linear-gradient(110deg,var(--pink),var(--violet));color:#28172e;font:inherit;font-weight:800;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.full{width:100%;margin-top:18px}.notice{min-height:22px;margin:12px 0 0;color:var(--muted);font-size:13px}.notice.error{color:var(--red)}.chat{display:none;flex:1;min-height:0;flex-direction:column}.messages{flex:1;overflow:auto;padding:18px 3px;display:flex;flex-direction:column;gap:12px}.bubble{max-width:88%;padding:12px 15px;border:1px solid var(--line);border-radius:16px;background:var(--panel);white-space:pre-wrap;overflow-wrap:anywhere}.bubble.user{align-self:flex-end;background:#4a3150;border-color:#79517c}.bubble.assistant{align-self:flex-start}.composer{display:flex;gap:9px;align-items:flex-end;padding-top:13px;border-top:1px solid var(--line)}.composer textarea{min-height:48px;max-height:140px;resize:vertical}.composer button{min-height:48px}.chatstatus{font-size:12px;color:var(--muted);padding:4px 2px}.hidden{display:none!important}
-@media(max-width:520px){.shell{padding:12px}.panel{padding:20px}.bubble{max-width:94%}}
-</style></head><body><main class="shell">
-<header class="top"><div class="brand"><span class="logo">P</span><span>Pupii Solís</span></div><a href="https://pupii69.github.io/Pupii-Sol-s/">← Website</a></header>
-<section id="login" class="panel"><h1>Come say hello 💗</h1><p class="muted">Sign in with your Pupii chat account to start a private conversation.</p>
-<form id="loginForm"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254">
-<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
-<button id="loginButton" class="full" type="submit">Sign in to Pupii</button></form><p id="loginNotice" class="notice" role="status" aria-live="polite"></p></section>
-<section id="chat" class="chat" aria-label="Pupii conversation"><div class="chatstatus"><span id="identity"></span> · <button id="logout" type="button">Sign out</button></div>
-<div id="messages" class="messages" role="log" aria-live="polite"><div class="bubble assistant">Hey doggy 💗 I’m here — what’s on your mind?</div></div>
-<form id="chatForm" class="composer"><textarea id="message" rows="1" maxlength="20000" placeholder="Message Pupii…" aria-label="Message Pupii" required></textarea><button id="send" type="submit">Send</button></form><p id="chatNotice" class="notice" role="status" aria-live="polite"></p></section>
-</main><script>
-const $=id=>document.getElementById(id);
-async function request(path,method="GET",body){const response=await fetch(path,{method,credentials:"same-origin",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});let data={};try{data=await response.json()}catch{}if(!response.ok||!data.ok)throw new Error(data.error||"Request failed ("+response.status+")");return data}
-function showChat(email){$("login").classList.add("hidden");$("chat").style.display="flex";$("identity").textContent=email||"Signed in";$("message").focus()}
-function addMessage(content,role){const node=document.createElement("div");node.className="bubble "+role;node.textContent=content;$("messages").appendChild(node);$("messages").scrollTop=$("messages").scrollHeight}
-$("loginForm").addEventListener("submit",async event=>{event.preventDefault();const button=$("loginButton");button.disabled=true;$("loginNotice").className="notice";$("loginNotice").textContent="Signing in…";try{const data=await request("/api/auth/login","POST",{email:$("email").value.trim(),password:$("password").value});$("password").value="";showChat(data.email||$("email").value.trim());$("loginNotice").textContent=""}catch(error){$("loginNotice").className="notice error";$("loginNotice").textContent=error.message}finally{button.disabled=false}});
-$("chatForm").addEventListener("submit",async event=>{event.preventDefault();const message=$("message").value.trim();if(!message)return;const button=$("send");button.disabled=true;$("message").value="";addMessage(message,"user");$("chatNotice").textContent="Pupii is thinking…";try{const data=await request("/api/pupii/chat","POST",{message});addMessage(data.reply,"assistant");$("chatNotice").textContent=""}catch(error){$("chatNotice").className="notice error";$("chatNotice").textContent=error.message;if(error.message.toLowerCase().includes("authentication")){ $("chat").style.display="none";$("login").classList.remove("hidden");}}finally{button.disabled=false;$("message").focus()}});
-$("logout").addEventListener("click",async()=>{try{await request("/api/auth/logout","POST",{})}catch{}$("chat").style.display="none";$("login").classList.remove("hidden");$("messages").innerHTML="";$("loginNotice").textContent="You’re signed out."});
-(async()=>{try{const data=await request("/api/auth/me");showChat(data.email)}catch{}})();
-</script></body></html>"""
-    response = make_response(page)
+    response = make_response(render_template("chat.html"))
     response.headers["Cache-Control"] = "no-store"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Referrer-Policy"] = "same-origin"
     return response
+
+
+@app.after_request
+def _security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    if request.path.startswith(("/admin", "/docs", "/chat-ui")):
+        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'self' https://railway.com")
+    if request.path.startswith(("/admin", "/docs", "/api/")):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+@app.errorhandler(413)
+def _too_large(_error):
+    return _json_error("Request is too large.", 413)
+
+
+@app.errorhandler(500)
+def _server_error(_error):
+    return _json_error("Unexpected server error.", 500)
 
 @app.get("/api/health")
 def health():
     return jsonify({"ok": True, "service": "pupii-server"})
 
+def _login_config():
+    """Return (email, password, problem) from the process environment; problem never holds a value."""
+    email = os.environ.get("PUPII_LOGIN_EMAIL", "").strip()
+    password = os.environ.get("PUPII_LOGIN_PASSWORD", "")
+    if not email or not password:
+        return email, password, "Server login is not configured. Set PUPII_LOGIN_EMAIL and PUPII_LOGIN_PASSWORD."
+    if not is_strong_password(password, email):
+        return email, password, "Server login is disabled: PUPII_LOGIN_PASSWORD must be a strong password of at least 12 characters."
+    return email, password, None
+
+def _log_login_config():
+    """Say in the deploy logs whether chat sign-in can work, without logging either value."""
+    problem = _login_config()[2]
+    if problem:
+        app.logger.warning("Chat sign-in check: %s", problem)
+    else:
+        app.logger.info("Chat sign-in check: PUPII_LOGIN_EMAIL and PUPII_LOGIN_PASSWORD accepted.")
+
+_log_login_config()
+
 @app.post("/api/auth/login")
 def login():
-    expected_email = os.environ.get("PUPII_LOGIN_EMAIL", "").strip()
-    expected_password = os.environ.get("PUPII_LOGIN_PASSWORD", "")
-    if not expected_email or not expected_password:
-        return _json_error("Server login is not configured. Set PUPII_LOGIN_EMAIL and PUPII_LOGIN_PASSWORD.", 503)
-    if not is_strong_password(expected_password, expected_email):
-        return _json_error("Server login is disabled: PUPII_LOGIN_PASSWORD must be a strong password of at least 12 characters.", 503)
+    expected_email, expected_password, problem = _login_config()
+    if problem:
+        return _json_error(problem, 503)
     from webpanel import admin_setup_complete
     if not admin_setup_complete():
         return _json_error("Server setup is incomplete. The administrator must set a password first.", 503)
     wait = login_retry_after("api")
     if wait:
         return _too_many("Too many sign-in attempts. Try again later.", wait)
-    body = request.get_json(silent=True) or {}
+    body = _json_body()
     email, password = str(body.get("email", "")).strip(), str(body.get("password", ""))
     if not hmac.compare_digest(email.casefold().encode(), expected_email.casefold().encode()) or not hmac.compare_digest(password.encode(), expected_password.encode()):
         return _json_error("Invalid email or password.", 401)
@@ -328,27 +345,68 @@ def select_ai():
     _user, error = _require_user()
     if error:
         return error
-    body = request.get_json(silent=True) or {}
+    body = _json_body()
     if body.get("ai_id") != "pupii-default":
         return _json_error("Unknown AI profile.", 404)
     return jsonify({"ok": True, "ai_id": "pupii-default"})
+
+def _chat_json(row):
+    return {"conversation_id": row["conversation_id"], "title": row["title"], "updated_at": row["updated_at"]}
 
 @app.get("/api/chats")
 def list_chats():
     user, error = _require_user()
     if error:
         return error
-    chat = _ensure_pupii_chat(user)
-    return jsonify({"ok": True, "chats": [{
-        "conversation_id": chat["conversation_id"], "title": chat["title"], "updated_at": chat["updated_at"]
-    }]})
+    _ensure_pupii_chat(user)
+    rows = _db().execute(
+        "SELECT conversation_id, title, updated_at FROM chats WHERE owner = ? "
+        "ORDER BY updated_at DESC, rowid DESC", (user,)
+    ).fetchall()
+    return jsonify({"ok": True, "chats": [_chat_json(row) for row in rows]})
+
+@app.post("/api/chats/new")
+def new_chat():
+    user, error = _require_user()
+    if error:
+        return error
+    # Requiring a JSON body keeps other sites' plain forms from creating chats.
+    if not request.is_json:
+        return _json_error("Send a JSON request.", 415)
+    db, now = _db(), int(time.time())
+    # Reuse an untouched chat so repeated clicks do not pile up empty ones.
+    row = db.execute(
+        "SELECT conversation_id FROM chats c WHERE owner = ? AND title = ? AND NOT EXISTS "
+        "(SELECT 1 FROM messages m WHERE m.conversation_id = c.conversation_id)", (user, NEW_CHAT_TITLE)
+    ).fetchone()
+    conversation_id = row["conversation_id"] if row else "pupii-" + secrets.token_urlsafe(18)
+    db.execute(
+        "INSERT INTO chats(conversation_id, title, updated_at, owner) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT(conversation_id) DO UPDATE SET updated_at = excluded.updated_at",
+        (conversation_id, NEW_CHAT_TITLE, now, user))
+    db.commit()
+    return jsonify({"ok": True, "conversation_id": conversation_id, "title": NEW_CHAT_TITLE})
+
+@app.get("/api/chats/messages")
+def chat_messages():
+    user, error = _require_user()
+    if error:
+        return error
+    conversation_id = request.args.get("conversation_id", "")
+    if not _owns_chat(user, conversation_id):
+        return _json_error("Chat not found.", 404)
+    rows = _db().execute(
+        "SELECT role, content, created_at FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
+        (conversation_id, MAX_TRANSCRIPT_MESSAGES),
+    ).fetchall()
+    return jsonify({"ok": True, "messages": [dict(row) for row in reversed(rows)]})
 
 @app.post("/api/chats/open")
 def open_chat():
     user, error = _require_user()
     if error:
         return error
-    body = request.get_json(silent=True) or {}
+    body = _json_body()
     conversation_id = str(body.get("conversation_id", ""))
     if not _owns_chat(user, conversation_id):
         return _json_error("Chat not found.", 404)
@@ -358,7 +416,7 @@ def open_chat():
         samesite="Lax", path="/")
     return response
 
-_LOCAL_MODEL_CACHE = {"path": None, "mtime": None, "size": None, "instance": None}
+_LOCAL_MODEL_CACHE = {"path": None, "mtime": None, "size": None, "instance": None, "last_error": ""}
 # Cache only the stable system-prompt tokenisation across requests. User messages are
 # intentionally not retained here, keeping the cache small and avoiding retention of
 # user-provided text. Access is protected by _LOCAL_MODEL_LOCK in normal inference.
@@ -496,21 +554,25 @@ def _compact_local_messages(messages):
 
 
 def _local_reply_unlocked(messages):
-    """Run a GGUF model stored under server/module using llama-cpp-python."""
+    """Run a GGUF model stored in the configured model folder using llama-cpp-python."""
     from webpanel import get_provider_settings
     selected = str(get_provider_settings().get("model", "")).strip()
-    module_dir = (APP_DIR / "module").resolve()
+    module_dir = model_dir(APP_DIR)
     if not selected:
-        raise RuntimeError("No local model selected. Put a GGUF model in server/module and select it in the web panel.")
+        _LOCAL_MODEL_CACHE["last_error"] = "No local model selected. Put a GGUF model in the configured model folder and select it in the web panel."
+        raise RuntimeError(_LOCAL_MODEL_CACHE["last_error"])
     candidate = (module_dir / selected).resolve()
     if candidate.parent != module_dir or not candidate.is_file():
-        raise RuntimeError("The selected local model was not found in server/module. Refresh the module list and select an existing file.")
+        _LOCAL_MODEL_CACHE["last_error"] = "The selected local model was not found in the configured model folder. Refresh the model list and select an existing file."
+        raise RuntimeError(_LOCAL_MODEL_CACHE["last_error"])
     if candidate.suffix.lower() != ".gguf":
-        raise RuntimeError("The selected file is not a GGUF model. Local inference currently requires a .gguf file.")
+        _LOCAL_MODEL_CACHE["last_error"] = "The selected file is not a GGUF model. Local inference currently requires a .gguf file."
+        raise RuntimeError(_LOCAL_MODEL_CACHE["last_error"])
     try:
         from llama_cpp import Llama
     except ImportError as exc:
-        raise RuntimeError("Local model runtime is not installed. Install server/requirements-local.txt in the server virtual environment, then reload the web app.") from exc
+        _LOCAL_MODEL_CACHE["last_error"] = "Local model runtime is not installed. Install server/requirements-local.txt in the server virtual environment, then reload the web app."
+        raise RuntimeError(_LOCAL_MODEL_CACHE["last_error"]) from exc
     stat = candidate.stat()
     cache = _LOCAL_MODEL_CACHE
     if (cache["path"], cache["mtime"], cache["size"]) != (str(candidate), stat.st_mtime, stat.st_size):
@@ -534,8 +596,9 @@ def _local_reply_unlocked(messages):
         except Exception as exc:
             app.logger.exception("Local model load failed for %s (%s: %s)", candidate.name, type(exc).__name__, exc)
             detail = f"{type(exc).__name__}: {str(exc).strip()[:300]}"
-            raise RuntimeError("Could not load the selected GGUF model: " + detail) from exc
-        cache.update(path=str(candidate), mtime=stat.st_mtime, size=stat.st_size, instance=instance)
+            _LOCAL_MODEL_CACHE["last_error"] = "Could not load the selected GGUF model: " + detail
+            raise RuntimeError(_LOCAL_MODEL_CACHE["last_error"]) from exc
+        cache.update(path=str(candidate), mtime=stat.st_mtime, size=stat.st_size, instance=instance, last_error="")
         app.logger.info("Local model load completed: file=%s elapsed_seconds=%.2f",
                         candidate.name, time.monotonic() - load_started)
     # Match the compact CPU-hosted inference defaults used by AI-Server.
@@ -694,13 +757,15 @@ def _ai_server_reply(messages, conversation_id=""):
 
 
 def _provider_reply(messages, conversation_id=""):
-    """Use AI-Server for local inference; its saved settings choose the actual model/provider."""
+    """Dispatch to the configured provider; local is the default and AI-Server forwarding is disabled."""
     from webpanel import get_provider_settings
     settings = get_provider_settings()
     if settings["module"] == "local":
         return _local_reply(messages)
     if settings["module"] == "ai_server":
-        return _ai_server_reply(messages, conversation_id)
+        raise RuntimeError("AI-Server routing is disabled. Select and configure a local GGUF model in Pupii Local Llama Studio.")
+    if settings["module"] not in ("local",):
+        raise RuntimeError("No valid AI provider is configured. Select a local GGUF model in Pupii Local Llama Studio.")
     api_key = settings["api_key"].strip()
     if not api_key:
         raise RuntimeError("No provider API key is configured. Select AI-Server to use its saved model settings, or configure a remote provider key.")
@@ -773,15 +838,16 @@ def chat():
     user, error = _require_user()
     if error:
         return error
-    body = request.get_json(silent=True) or {}
-    message = str(body.get("message", "")).strip()
+    body = _json_body()
+    message = body.get("message", "")
+    message = message.strip() if isinstance(message, str) else ""
     if not message:
         return _json_error("Message cannot be empty.", 400)
     if len(message) > MAX_MESSAGE_CHARS:
         return _json_error("Message is too long.", 413)
     app.logger.info("Chat request started: id=%s message_chars=%s", request_id, len(message))
     # Only the caller's own conversations are usable; anything else falls back to their default.
-    requested = (request.cookies.get("AI_chat", ""), str(body.get("conversation_id", "")).strip())
+    requested = (str(body.get("conversation_id", "")).strip(), request.cookies.get("AI_chat", ""))
     conversation_id = next((cid for cid in requested if cid and _owns_chat(user, cid)), "")
     if not conversation_id:
         conversation_id = _ensure_pupii_chat(user)["conversation_id"]
@@ -789,6 +855,8 @@ def chat():
     db.execute("INSERT INTO messages(conversation_id, role, content, created_at) VALUES (?, 'user', ?, ?)",
                (conversation_id, message, now))
     db.execute("UPDATE chats SET updated_at = ? WHERE conversation_id = ?", (now, conversation_id))
+    db.execute("UPDATE chats SET title = ? WHERE conversation_id = ? AND title = ?",
+               (" ".join(message.split())[:48], conversation_id, NEW_CHAT_TITLE))
     db.commit()
     rows = db.execute(
         "SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
