@@ -13,6 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any
+from urllib.parse import urlsplit
 
 
 class AIServerError(RuntimeError):
@@ -23,8 +24,17 @@ class AIServerClient:
     def __init__(self, base_url: str | None = None, timeout: float = 30.0, api_key: str | None = None):
         configured_url = base_url or os.getenv("PUPII_AI_SERVER_URL")
         self.base_url = (configured_url or "https://ai-server.ddns.net").rstrip("/")
+        parsed_url = urlsplit(self.base_url)
+        if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+            raise ValueError("AI Server URL must be an absolute HTTP(S) URL.")
+        if parsed_url.username or parsed_url.password or parsed_url.query or parsed_url.fragment:
+            raise ValueError("AI Server URL must not contain credentials, a query, or a fragment.")
         # Never send a key to the built-in default host; the URL must be chosen explicitly.
         self.api_key = (api_key or os.getenv("PUPII_API_KEY")) if configured_url else None
+        if self.api_key and parsed_url.scheme != "https":
+            raise ValueError("An API key can only be used with an HTTPS AI Server URL.")
+        if timeout <= 0:
+            raise ValueError("timeout must be greater than zero.")
         self.timeout = timeout
         self._cookies = http.cookiejar.CookieJar()
         self._opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self._cookies))

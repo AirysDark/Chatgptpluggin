@@ -36,6 +36,8 @@ for path in skill_files:
         errors.append(f"{path.relative_to(ROOT)}: missing name.")
     else:
         name = name_match.group(1)
+        if name in names:
+            errors.append(f"{path.relative_to(ROOT)}: duplicate skill name '{name}'.")
         names.add(name)
         if name != expected:
             errors.append(f"{path.relative_to(ROOT)}: name '{name}' does not match directory '{expected}'.")
@@ -55,6 +57,11 @@ for path in markdown_files:
         if not local:
             continue
         resolved = (path.parent / local).resolve()
+        try:
+            resolved.relative_to(ROOT)
+        except ValueError:
+            errors.append(f"{path.relative_to(ROOT)}: local link escapes repository root: '{target}'.")
+            continue
         if not resolved.exists():
             errors.append(f"{path.relative_to(ROOT)}: broken local link '{target}'.")
 
@@ -85,6 +92,16 @@ for manifest_path in (ROOT / "plugin.json", ROOT / "codex-plugin" / "plugin.json
             errors.append(f"{manifest_path.relative_to(ROOT)}: {asset_key} asset '{asset}' does not exist.")
     if "skills" not in interface.get("capabilities", []):
         errors.append(f"{manifest_path.relative_to(ROOT)}: missing skills capability.")
+
+# Keep the two installable package manifests aligned on identity and release version.
+try:
+    root_manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
+    codex_manifest = json.loads((ROOT / "codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    for key in ("name", "version"):
+        if root_manifest.get(key) != codex_manifest.get(key):
+            errors.append(f"Root and Codex manifests have different {key} values.")
+except (OSError, json.JSONDecodeError):
+    pass  # The manifest-specific checks above already report unreadable or invalid files.
 
 if errors:
     print("Skill validation failed:")

@@ -24,7 +24,7 @@ This repository brings together the Agent Skills and plugin manifests, reference
 
 ## Agent Skills
 
-This repository follows the [Agent Skills format](https://agentskills.io/). Each independent skill lives in its own directory and has a `SKILL.md` file with YAML frontmatter containing at least a `name` and `description`. The [skills index](skills/README.md) explains how the eight skills route and coordinate, and the skill-validation workflow checks metadata, links, and manifests.
+This repository follows the [Agent Skills format](https://agentskills.io/). Each independent skill lives in its own directory and has a `SKILL.md` file with YAML frontmatter containing at least a `name` and `description`. The [skills index](skills/README.md) explains how the eleven skills route and coordinate, and the skill-validation workflow checks metadata, links, and manifests.
 
 | Skill | Purpose |
 |---|---|
@@ -36,6 +36,9 @@ This repository follows the [Agent Skills format](https://agentskills.io/). Each
 | [memory-learning](skills/memory-learning/SKILL.md) | Applying corrections, retaining preferences only with authorized memory support, and handling forget requests honestly |
 | [elevenlabs-voice](skills/elevenlabs-voice/SKILL.md) | Voice instructions for hosts with a connected speech-generation service |
 | [image-generation](skills/image-generation/SKILL.md) | Verified photo/video sharing, new image generation, and image editing when supported by the host |
+| [elevenlabs-mcp](skills/elevenlabs-mcp/SKILL.md) | Development, deployment, authentication, and verification of the optional ElevenLabs MCP service |
+| [ap-ide-development](skills/ap-ide-development/SKILL.md) | Specialist development guidance for the separate AirysDark AP-IDE project |
+| [research](skills/research/SKILL.md) | Source-grounded Android Arduino and AP-IDE architecture research |
 
 ### Skill behavior and boundaries
 
@@ -118,7 +121,7 @@ The separate [`mcp/`](mcp/) service exposes two MCP tools over Streamable HTTP:
 - `speak(text)` generates speech using the configured ElevenLabs voice and returns MP3 audio as a base64 payload.
 - `voice_info()` reports the configured voice ID, model, and audio format without returning credentials.
 
-The MCP endpoint at `/mcp` is protected by a separate `MCP_ACCESS_TOKEN` bearer token; `/health` is a minimal liveness check. Deploy instructions and required environment variables are in [`mcp/README.md`](mcp/README.md).
+The MCP endpoint at `/mcp` is protected by a separate `MCP_ACCESS_TOKEN` bearer token. Authentication compares the supplied token using Python's constant-time `hmac.compare_digest()` rather than ordinary string equality. `/health` remains a minimal public liveness check for hosting probes. Deploy instructions and required environment variables are in [`mcp/README.md`](mcp/README.md).
 
 The MCP tool returns audio data; the connected MCP client must decode and play it. This service does not automatically replace ChatGPT Voice, connect itself to the Android app, or guarantee inline audio playback. Keep the ElevenLabs API key and MCP access token in the hosting provider's secret settings, never in Git.
 
@@ -132,7 +135,8 @@ The adapter is intended for a Python-capable host, gateway, or MCP tool that you
 
 - [`tests/agent-behavior/persona-memory-cases.md`](tests/agent-behavior/persona-memory-cases.md) contains manual acceptance scenarios. These are not an automated runtime test suite.
 - `.github/workflows/pupii-android.yml` builds the Android debug APK on relevant app changes and pull requests.
-- `.github/workflows/pupii-server.yml` and `.github/workflows/server-tests.yml` run the Python server unit tests when relevant server files change. Both workflow files currently exist; avoid assuming one has replaced the other.
+- `.github/workflows/tools.yml` is the consolidated non-Android validation workflow for skill and manifest checks, MCP service tests, and offline AI Server adapter tests.
+- `.github/workflows/skills-validation.yml`, `.github/workflows/pupii-server.yml`, and `.github/workflows/server-tests.yml` remain as focused legacy workflows during the transition; avoid treating their overlapping runs as independent coverage.
 - A successful workflow run is the evidence of a passing CI check. Do not infer a passing build or deployment from the presence of a workflow file.
 
 ## Repository layout
@@ -155,7 +159,7 @@ The adapter is intended for a Python-capable host, gateway, or MCP tool that you
 ├── integration/            # optional AI Server Python client
 ├── mcp/                    # ElevenLabs voice MCP service
 ├── server/                 # Flask chat API and admin panel
-├── skills/                 # eight Agent Skills
+├── skills/                 # eleven Agent Skills
 ├── tests/
 │   └── agent-behavior/     # manual persona/memory acceptance cases
 └── plugin.json
